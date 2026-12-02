@@ -214,7 +214,7 @@
           onselect={choose}
           pendingName={presentation.pendingName}
           {housing}
-          placeholder={`Search ${SEED_CITIES.length} cities`}
+          placeholder="Any US city or town"
         />
         <div class="pc-home-row">
           <HousingToggle
