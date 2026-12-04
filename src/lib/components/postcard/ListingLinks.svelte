@@ -13,7 +13,7 @@
   <h2 id="listings-heading" class="pc-h2">See what's listed</h2>
   <p class="pc-lede">
     {ceiling != null
-      ? 'Apartments.com and Zillow open already filtered to your ceiling. Zumper and HotPads open to the city.'
+      ? 'Zillow and Apartments.com open already filtered to your ceiling. Zumper and HotPads open to the city.'
       : 'Each site opens to the city. Add a salary and the first two filter to your ceiling.'}
   </p>
   <div class="pc-listings">
