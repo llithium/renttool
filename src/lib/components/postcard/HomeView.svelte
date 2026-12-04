@@ -202,7 +202,7 @@
       }}
     >
       <div class="pc-home-form">
-        <h1 class="pc-home-title pc-display">Find your city.<br />Know your rent.</h1>
+        <h1 class="pc-home-title pc-display">Wish you were here?<br />Check the rent first.</h1>
         <p class="pc-home-lede">
           Put in an offer and a place. You'll see the rent there, what you'd keep each month, and
           the towns around it.

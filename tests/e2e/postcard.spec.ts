@@ -85,7 +85,7 @@ test('server-renders a loading card, not the home page, before a saved city hydr
 test('addresses the postcard on the home page and opens the city', async ({ page }) => {
   await page.goto('/');
   await hydrated(page);
-  await expect(page.getByRole('heading', { name: /Find your city/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Wish you were here/ })).toBeVisible();
   await page.getByLabel('Salary offer, per year').fill('58000');
   await expect(page.getByRole('img', { name: 'Rent ceiling $1,450 a month' })).toBeVisible();
   await expect(page.getByTestId('ceiling-tally')).toContainText('cities at this ceiling');
@@ -295,20 +295,20 @@ test('gets back to the home page from a city and returns to it', async ({ page }
   await page.getByRole('link', { name: 'Renttool home' }).click();
   await expect(page).toHaveURL(/\/(\?salary=58000)?$/);
   await hydrated(page);
-  await expect(page.getByRole('heading', { name: /Find your city/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Wish you were here/ })).toBeVisible();
   await expect(page.getByLabel('Salary offer, per year')).toHaveValue('58,000');
 
   // A reload keeps you on the start page even with a saved city.
   await page.reload();
   await hydrated(page);
-  await expect(page.getByRole('heading', { name: /Find your city/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Wish you were here/ })).toBeVisible();
 
   await page.getByRole('link', { name: 'Back to Salt Lake City' }).click();
   await expect(page).toHaveURL(/\/city\?/);
   await expect(page.getByRole('heading', { level: 1, name: 'Salt Lake City' })).toBeVisible();
 
   await page.getByRole('link', { name: 'Renttool home' }).click();
-  await expect(page.getByRole('heading', { name: /Find your city/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Wish you were here/ })).toBeVisible();
   await page.goBack();
   await expect(page.getByRole('heading', { level: 1, name: 'Salt Lake City' })).toBeVisible();
 });
@@ -323,7 +323,7 @@ test('opens links shared before the city page had its own address', async ({ pag
 test('sends an empty city page to the start page', async ({ page }) => {
   await page.goto('/city?salary=58000');
   await expect(page).toHaveURL(/\/\?salary=58000$/);
-  await expect(page.getByRole('heading', { name: /Find your city/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Wish you were here/ })).toBeVisible();
 });
 
 test('canonicalizes a shared address once the router is ready', async ({ page }) => {

@@ -40,12 +40,12 @@
 </script>
 
 <svelte:head>
-  <title>Renttool · Find your city. Know your rent.</title>
+  <title>Renttool · Wish you were here? Check the rent first.</title>
   <meta
     name="description"
     content="Put in a salary offer and a city. See the rent there, what you'd keep each month, and the towns around it."
   />
-  <meta property="og:title" content="Renttool · Find your city. Know your rent." />
+  <meta property="og:title" content="Renttool · Wish you were here? Check the rent first." />
   <meta
     property="og:description"
     content="Turn a salary offer into a rent ceiling and see how a city and its nearby towns measure up."
