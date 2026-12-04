@@ -46,6 +46,15 @@ export function buildSearchLinks(
   };
 
   return [
+    {
+      provider: 'zillow',
+      providerName: 'Zillow',
+      capDescription: `under ${money(maxRent)}`,
+      url: `https://www.zillow.com/${parts.slug}-${parts.st}/rentals/?searchQueryState=${encodeURIComponent(
+        JSON.stringify(zState)
+      )}`,
+      prefiltered: true
+    },
     capped >= 500
       ? {
           provider: 'apartments',
@@ -60,15 +69,6 @@ export function buildSearchLinks(
           url: `https://www.apartments.com/${parts.slug}-${parts.st}/`,
           prefiltered: false
         },
-    {
-      provider: 'zillow',
-      providerName: 'Zillow',
-      capDescription: `under ${money(maxRent)}`,
-      url: `https://www.zillow.com/${parts.slug}-${parts.st}/rentals/?searchQueryState=${encodeURIComponent(
-        JSON.stringify(zState)
-      )}`,
-      prefiltered: true
-    },
     {
       provider: 'zumper',
       providerName: 'Zumper',

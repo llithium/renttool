@@ -132,6 +132,12 @@ test('links out to listings, Wikipedia, and Google Maps', async ({ page }) => {
   await page.goto(SLC_URL);
   await hydrated(page);
   const listings = page.locator('#listing-search');
+  await expect(listings.getByRole('link')).toHaveText([
+    'Zillow, under $1,450',
+    'Apartments.com, under $1,400',
+    'Zumper',
+    'HotPads'
+  ]);
   await expect(
     listings.getByRole('link', { name: 'Apartments.com, under $1,400' })
   ).toHaveAttribute('href', 'https://www.apartments.com/salt-lake-city-ut/under-1400/');
