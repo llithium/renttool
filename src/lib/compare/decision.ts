@@ -230,6 +230,20 @@ const METRIC_DEFINITIONS = {
     bestLabel: 'Lowest',
     worstLabel: 'Highest'
   },
+  prices: {
+    label: 'Everyday prices vs US average',
+    direction: 'low',
+    group: 'affordability',
+    read: (entry) => finiteOrNull(entry.city.priceIndex),
+    format: (value) => {
+      const difference = Math.round(value - 100);
+      return difference === 0
+        ? 'US average'
+        : `${Math.abs(difference)}% ${difference > 0 ? 'above' : 'below'}`;
+    },
+    bestLabel: 'Lowest',
+    worstLabel: 'Highest'
+  },
   after: {
     label: 'Take-home after 1BR',
     direction: 'high',
@@ -237,6 +251,22 @@ const METRIC_DEFINITIONS = {
     read: (entry) => finiteOrNull(entry.afterRent),
     format: monthlyMoney,
     bestLabel: 'Most left',
+    worstLabel: 'Lowest'
+  },
+  afterAtPrices: {
+    label: 'Take-home after 1BR, adjusted for local prices',
+    direction: 'high',
+    group: 'affordability',
+    // What's left after rent goes on everyday things, so it is worth more where they cost less.
+    read: (entry) => {
+      const index = finiteOrNull(entry.city.priceIndex);
+      const after = finiteOrNull(entry.afterRent);
+      return index == null || index <= 0 || after == null
+        ? null
+        : Math.round((after * 100) / index);
+    },
+    format: monthlyMoney,
+    bestLabel: 'Goes furthest',
     worstLabel: 'Lowest'
   },
   needed: {
@@ -518,30 +548,36 @@ export function analyzeComparison(
 ): ComparisonView {
   const bases = inputs.map((input) => baseEntry(input, options));
   const entries = bases.map((base) => ({ base, view: viewEntry(base, bases) }));
+  const hasPrices = bases.some((entry) => finiteOrNull(entry.city.priceIndex) != null);
+  const afterLabel = bases.some(
+    (entry) => entry.options.monthlyExpenses + entry.options.monthlySavings > 0
+  )
+    ? 'After rent, expenses & savings'
+    : `Take-home after ${housingShortLabel(options.housing)}`;
 
   return {
     entries: entries.map((entry) => entry.view),
     options,
     qualification: comparisonQualification(inputs.map((input) => input.city)),
     affordabilityMetrics: AFFORDABILITY_METRICS.filter(
-      (metric) => metric.key !== 'selectedRent' || options.housing === 'shared-2br'
+      (metric) =>
+        (metric.key !== 'selectedRent' || options.housing === 'shared-2br') &&
+        ((metric.key !== 'prices' && metric.key !== 'afterAtPrices') || hasPrices)
     ).map((metric) => ({
       ...metric,
       label:
         metric.key === 'selectedRent'
           ? `${housingShortLabel(options.housing)} rent`
           : metric.key === 'after'
-            ? bases.some(
-                (entry) => entry.options.monthlyExpenses + entry.options.monthlySavings > 0
-              )
-              ? 'After rent, expenses & savings'
-              : `Take-home after ${housingShortLabel(options.housing)}`
-            : metric.key === 'needed'
-              ? `Salary needed for ${housingShortLabel(options.housing)}`
-              : metric.key === 'takehome' &&
-                  inputs.some((input) => input.actualTakeHomeMonthly != null)
-                ? 'Take-home (entered or estimated)'
-                : metric.label
+            ? afterLabel
+            : metric.key === 'afterAtPrices'
+              ? `${afterLabel}, adjusted for local prices`
+              : metric.key === 'needed'
+                ? `Salary needed for ${housingShortLabel(options.housing)}`
+                : metric.key === 'takehome' &&
+                    inputs.some((input) => input.actualTakeHomeMonthly != null)
+                  ? 'Take-home (entered or estimated)'
+                  : metric.label
     })),
     cityContextMetrics: CITY_CONTEXT_METRICS,
     briefs: {
