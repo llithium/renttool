@@ -1,77 +1,129 @@
-import type { Budget, City } from '$lib/types';
+import type { Budget, City, LocalTax } from '$lib/types';
+import stateTaxData from '$lib/data/state-income-tax.json';
 
-/** Rough *effective* state income-tax rate by state, for a typical
- * mid-career salary. This is a deliberate estimate to power the take-home visual — not tax
- * advice. States with no wage income tax are 0. */
-export const EST_STATE_RATE: Record<string, number> = {
-  AL: 0.045,
-  AK: 0,
-  AR: 0.039,
-  AZ: 0.025,
-  CA: 0.06,
-  CO: 0.044,
-  CT: 0.055,
-  DC: 0.075,
-  DE: 0.05,
-  FL: 0,
-  GA: 0.0499,
-  HI: 0.079,
-  ID: 0.053,
-  IL: 0.0495,
-  IN: 0.0295,
-  IA: 0.038,
-  KS: 0.052,
-  KY: 0.035,
-  LA: 0.03,
-  MA: 0.05,
-  MD: 0.045,
-  ME: 0.065,
-  MI: 0.0425,
-  MN: 0.068,
-  MO: 0.047,
-  MS: 0.044,
-  MT: 0.055,
-  NC: 0.0399,
-  ND: 0.02,
-  NE: 0.045,
-  NV: 0,
-  NH: 0,
-  NJ: 0.05,
-  NM: 0.045,
-  NY: 0.06,
-  OH: 0.025,
-  OK: 0.045,
-  OR: 0.085,
-  PA: 0.0307,
-  RI: 0.045,
-  SC: 0.055,
-  SD: 0,
-  TN: 0,
-  TX: 0,
-  UT: 0.0455,
-  VA: 0.0525,
-  VT: 0.06,
-  WA: 0,
-  WI: 0.055,
-  WV: 0.048,
-  WY: 0
-};
+interface StateTaxRule {
+  /** Marginal rates as [lower bound of taxable income, rate]. */
+  brackets: [number, number][];
+  deduction: number;
+  exemption: number;
+  /** Personal or standard-deduction credit taken off the computed tax. */
+  credit: number;
+}
 
-/** Approximate effective local wage-income-tax rates for jurisdictions in the curated set. */
-export const EST_LOCAL_RATE: Record<string, number> = {
-  'Akron, OH': 0.025,
-  'Baltimore, MD': 0.032,
-  'Birmingham, AL': 0.01,
-  'Cincinnati, OH': 0.018,
-  'Cleveland, OH': 0.025,
-  'Columbus, OH': 0.025,
-  'Indianapolis, IN': 0.02,
-  'New York, NY': 0.035,
-  'Philadelphia, PA': 0.0374,
-  'Pittsburgh, PA': 0.03,
-  'St Louis, MO': 0.01,
-  'Toledo, OH': 0.025
+const STATE_TAX_DATA = stateTaxData as unknown as {
+  meta: { year: number; source: string; dataUrl: string };
+  states: Record<string, StateTaxRule>;
 };
+export const STATE_TAX_META = STATE_TAX_DATA.meta;
+
+/** States with no local income tax of any kind on wages. Places elsewhere are only
+ * "modeled" when the place profile says what applies. */
+const NO_LOCAL_WAGE_TAX = new Set([
+  'AK',
+  'AZ',
+  'AR',
+  'CA',
+  'CT',
+  'DC',
+  'FL',
+  'GA',
+  'HI',
+  'ID',
+  'IL',
+  'LA',
+  'ME',
+  'MA',
+  'MN',
+  'MS',
+  'MT',
+  'NE',
+  'NV',
+  'NH',
+  'NM',
+  'NC',
+  'ND',
+  'OK',
+  'RI',
+  'SC',
+  'SD',
+  'TN',
+  'TX',
+  'UT',
+  'VT',
+  'VA',
+  'WA',
+  'WI',
+  'WY'
+]);
+
+function marginal(amount: number, brackets: readonly [number, number][]): number {
+  let tax = 0;
+  for (let index = 0; index < brackets.length; index += 1) {
+    const [lower, rate] = brackets[index];
+    if (amount <= lower) break;
+    const upper = index + 1 < brackets.length ? brackets[index + 1][0] : Infinity;
+    tax += (Math.min(amount, upper) - lower) * rate;
+  }
+  return tax;
+}
+
+export function stateRule(state: string | null | undefined): StateTaxRule | null {
+  return (state && STATE_TAX_DATA.states[state.toUpperCase()]) || null;
+}
+
+/** State taxable income for a single filer taking the standard deduction. */
+export function stateTaxableIncome(salary: number, state: string | null | undefined): number {
+  const rule = stateRule(state);
+  if (!rule) return Math.max(0, salary);
+  return Math.max(0, salary - rule.deduction - rule.exemption);
+}
+
+/** Estimated state income tax for a single filer (brackets, standard deduction,
+ * personal exemption and credits; phase-outs are not modeled). */
+export function stateTax(salary: number, state: string | null | undefined): number {
+  const rule = stateRule(state);
+  if (!rule || !rule.brackets.length) return 0;
+  return Math.max(0, marginal(stateTaxableIncome(salary, state), rule.brackets) - rule.credit);
+}
+
+/** Estimated local income tax from a place's rules. */
+export function localTax(
+  salary: number,
+  state: string | null | undefined,
+  rules: LocalTax | null | undefined
+): number {
+  if (!rules) return 0;
+  const taxable = stateTaxableIncome(salary, state);
+  let total = 0;
+  for (const part of rules.parts) {
+    const base = part.base === 'taxable' ? taxable : salary;
+    if (part.rate) total += base * part.rate;
+    if (part.brackets) total += marginal(base, part.brackets);
+    if (part.stateTaxShare) total += stateTax(salary, state) * part.stateTaxShare;
+    if (part.annual && salary > 0) total += part.annual;
+  }
+  return Math.max(0, total);
+}
+
+/** Plain-language state (and local) income tax note, e.g. "CA 1%–13.3%". */
+export function taxNote(state: string, rules?: LocalTax | null): string {
+  const rule = stateRule(state);
+  const percent = (rate: number) => `${+(rate * 100).toFixed(2)}%`;
+  let note: string;
+  if (!rule) return 'varies';
+  if (!rule.brackets.length) note = `None (${state} has no income tax on wages)`;
+  else {
+    const rates = rule.brackets.map(([, rate]) => rate).filter((rate) => rate > 0);
+    const low = Math.min(...rates);
+    const high = Math.max(...rates);
+    note =
+      low === high
+        ? `${percent(high)} flat (${state})`
+        : `${state} ${percent(low)}–${percent(high)}`;
+  }
+  if (rules?.labels.length) note += ` + ${rules.labels.join(' + ')}`;
+  return note;
+}
 
 // --- Federal, single filer (official 2027 figures, source: IRS Rev. Proc. 2026-35) ---
 // A job offer weighed now is mostly paid in 2027, so the estimate uses next year's figures.
@@ -116,22 +168,22 @@ export function ficaTax(wages: number): number {
   return ss + medicare + addl;
 }
 
-/** Compute the 30%-rule budget plus an estimated take-home breakdown (federal + FICA + state). */
+/** Compute the 30%-rule budget plus an estimated take-home breakdown
+ * (federal + FICA + state + local). */
 export function computeBudget(
   salary: number,
-  location?: Pick<City, 'name' | 'state'> | string
+  location?: (Pick<City, 'state'> & Partial<Pick<City, 'name' | 'localTax'>>) | string
 ): Budget {
   const grossMonthly = salary / 12;
   const state = typeof location === 'string' ? location : location?.state;
-  const cityName = typeof location === 'string' ? '' : (location?.name ?? '');
-  const stateRate = (state && EST_STATE_RATE[state.toUpperCase()]) || 0;
-  const localTaxModeled = Object.hasOwn(EST_LOCAL_RATE, cityName);
-  const localRate = localTaxModeled ? EST_LOCAL_RATE[cityName] : 0;
+  const rules = typeof location === 'string' ? undefined : location?.localTax;
+  const localTaxModeled =
+    rules !== undefined || (state != null && NO_LOCAL_WAGE_TAX.has(state.toUpperCase()));
 
   const federalMonthly = federalTax(salary) / 12;
   const ficaMonthly = ficaTax(salary) / 12;
-  const stateMonthly = grossMonthly * stateRate;
-  const localMonthly = grossMonthly * localRate;
+  const stateMonthly = stateTax(salary, state) / 12;
+  const localMonthly = localTax(salary, state, rules) / 12;
   const totalTaxMonthly = federalMonthly + ficaMonthly + stateMonthly + localMonthly;
   const takeHomeMonthly = Math.max(0, grossMonthly - totalTaxMonthly);
 
@@ -143,10 +195,11 @@ export function computeBudget(
     federalMonthly,
     ficaMonthly,
     stateMonthly,
-    stateRate,
+    stateRate: grossMonthly > 0 ? stateMonthly / grossMonthly : 0,
     localMonthly,
-    localRate,
+    localRate: grossMonthly > 0 ? localMonthly / grossMonthly : 0,
     localTaxModeled,
+    localTaxLabels: rules?.labels ?? [],
     effRate: grossMonthly > 0 ? totalTaxMonthly / grossMonthly : 0
   };
 }

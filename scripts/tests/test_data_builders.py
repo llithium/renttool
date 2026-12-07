@@ -31,6 +31,8 @@ apartment = load_script("build_apartment_list_data", "build-apartment-list-data.
 acs = load_script("build_acs_city_data", "build-acs-city-data.py")
 fmr = load_script("build_fmr_data", "build-fmr-data.py")
 updater = load_script("update_data", "update-data.py")
+state_tax = load_script("build_state_tax_data", "build-state-tax-data.py")
+profiles = load_script("build_place_profiles", "build-place-profiles.py")
 
 
 class ApartmentListBuilderTests(unittest.TestCase):
@@ -386,6 +388,69 @@ class MaintenanceCommandTests(unittest.TestCase):
                     updater, "run", side_effect=rebuild
                 ), patch.object(updater.sys, "argv", ["update-data.py"]):
                     updater.main()
+
+
+class StateTaxBuilderTests(unittest.TestCase):
+    def test_parses_brackets_deductions_and_credits(self) -> None:
+        nbsp = "\xa0"
+        rows = [
+            [nbsp, "Single Filer"],
+            ["State", "Rates"],
+            ["Calif.", "0.01", ">", "0", "0.01", ">", "0", "5540", "11080", "$153 credit", "$306 credit"],
+            ["(a, h)", "0.02", ">", "11079", "0.02", ">", "22158", nbsp],
+            ["Ohio", "0.0275", ">", "26050", "0.0275", ">", "26050", "n.a.", "n.a.", "2400", "4800"],
+            ["Tex.", "none", None, None, "none", None, None, "n.a.", "n.a.", "n.a.", "n.a."],
+            ["Wash. (n, ss, tt)", "Capital gains income only"],
+            [None, "0.07", ">", "0", "0.07", ">", "0", "278000"],
+        ]
+        with patch.object(state_tax, "STATES", {"Calif": "CA", "Ohio": "OH", "Tex": "TX", "Wash": "WA"}):
+            states = state_tax.parse(rows)
+        self.assertEqual(
+            states["CA"],
+            {"brackets": [[0, 0.01], [11079, 0.02]], "deduction": 5540, "exemption": 0, "credit": 153},
+        )
+        self.assertEqual(states["OH"]["brackets"], [[26050, 0.0275]])
+        self.assertEqual(states["OH"]["exemption"], 2400)
+        self.assertEqual(states["TX"]["brackets"], [])
+        self.assertEqual(states["WA"]["brackets"], [], "Washington taxes capital gains only")
+
+    def test_refuses_a_workbook_missing_states(self) -> None:
+        with patch.object(state_tax, "STATES", {"Calif": "CA", "Ohio": "OH"}):
+            with self.assertRaisesRegex(ValueError, "missing states: OH"):
+                state_tax.parse([[], [], ["Calif.", "0.01", ">", "0"]])
+
+
+class PlaceProfileBuilderTests(unittest.TestCase):
+    def test_place_key_matches_the_app(self) -> None:
+        self.assertEqual(profiles.place_key("St. Louis", "mo"), "st louis|MO")
+        self.assertEqual(profiles.place_key("Winston-Salem", "NC"), "winston salem|NC")
+
+    def test_price_level_excludes_housing(self) -> None:
+        self.assertEqual(profiles.non_housing({1: 120, 2: 100, 3: 200, 4: 100, 5: 100}), 100.0)
+        self.assertEqual(profiles.non_housing({2: 110, 4: 90, 5: 100}), 104.8)
+        self.assertIsNone(profiles.non_housing({2: 110}))
+
+    def test_calibration_uses_state_medians_with_a_national_fallback(self) -> None:
+        rents = {f"T{i}, AA": {"r1": 1100, "r2": 1320} for i in range(5)}
+        rents["Solo, BB"] = {"r1": 900, "r2": 900}
+        census = {name: (1000, 1200) for name in rents}
+        census["Solo, BB"] = (1000, 1000)
+        ratios = profiles.calibration(rents, census.get)
+        self.assertEqual(ratios["AA"], [1.1, 1.1])
+        self.assertNotIn("BB", ratios)
+        self.assertEqual(ratios["US"], [1.1, 1.1])
+
+    def test_updater_flags_stale_place_profiles(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            seed = Path(directory) / "seed.json"
+            seed.write_text(json.dumps({"cities": {"A, ZZ": [None, None]}}), encoding="utf-8")
+            with patch.object(updater, "SEED_PROFILES", seed), patch.object(updater, "run") as run:
+                updater.refresh_profiles({"A, ZZ"}, {"meta": {"year": 2024}}, check=True)
+                run.assert_not_called()
+                with self.assertRaises(SystemExit):
+                    updater.refresh_profiles({"B, ZZ"}, {"meta": {"year": 2024}}, check=True)
+                updater.refresh_profiles({"B, ZZ"}, {"meta": {"year": 2024}}, check=False)
+                run.assert_called_once_with("scripts/build-place-profiles.py", "--year", "2024")
 
 
 if __name__ == "__main__":

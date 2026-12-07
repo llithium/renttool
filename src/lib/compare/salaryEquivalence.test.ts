@@ -149,3 +149,24 @@ it('accounts for each city’s expenses when matching spending room', () => {
   );
   expect(view.entries[1].requiredSalary).toBeGreaterThan(80000);
 });
+
+it('scales the leftover target by everyday price levels when both are known', () => {
+  const cheap = { ...city('Cheap, TX', 1_200), priceIndex: 90 };
+  const pricey = { ...city('Pricey, TX', 1_200), priceIndex: 110 };
+  const plain = analyzeSalaryEquivalence([
+    { city: city('Cheap, TX', 1_200), salary: 80_000 },
+    { city: city('Pricey, TX', 1_200), salary: 80_000 }
+  ]);
+  const view = analyzeSalaryEquivalence([
+    { city: cheap, salary: 80_000 },
+    { city: pricey, salary: 80_000 }
+  ]);
+  expect(plain.adjustsForPrices).toBe(false);
+  expect(view.adjustsForPrices).toBe(true);
+  expect(plain.entries[1].requiredSalary).toBe(80_000);
+  const target = view.targetMonthly!;
+  const leftover = (salary: number) => computeBudget(salary, pricey).takeHomeMonthly - 1_200;
+  const required = view.entries[1].requiredSalary!;
+  expect(leftover(required)).toBeGreaterThanOrEqual((target * 110) / 90);
+  expect(leftover(required - 1)).toBeLessThan((target * 110) / 90);
+});

@@ -301,7 +301,9 @@
                 The salary that would leave you the same {money(equivalence.targetMonthly)} a month after
                 rent{equivalence.hasPersonalCosts ? ' and costs' : ''} as {shortName(
                   equivalence.referenceName ?? ''
-                )} does.
+                )} does{equivalence.adjustsForPrices
+                  ? ', adjusted for what everyday things cost in each place'
+                  : ''}.
               {:else}
                 Pick a city with a rent estimate to match against.
               {/if}

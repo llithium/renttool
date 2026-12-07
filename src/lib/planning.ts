@@ -148,8 +148,11 @@ export function comparisonQualification(
   cities: readonly Pick<City, 'source' | 'rentMetric' | 'rentYear'>[]
 ): string | null {
   const known = cities.filter((city) => city.source !== 'none');
-  if (new Set(known.map((city) => city.rentMetric)).size > 1) {
-    return 'This comparison mixes city median estimates with area-level HUD 40th-percentile Fair Market Rents. Their geography and rent definitions differ; treat the ranking as a planning comparison.';
+  const metrics = new Set(known.map((city) => city.rentMetric));
+  if (metrics.size > 1) {
+    return metrics.has('fair-market-rent')
+      ? 'This comparison mixes city rent estimates with area-level HUD 40th-percentile Fair Market Rents. Their geography and rent definitions differ; treat the ranking as a planning comparison.'
+      : 'This comparison mixes Apartment List estimates with Census-based estimates scaled to market levels. Treat small differences as a tie.';
   }
   if (new Set(known.map((city) => city.rentYear)).size > 1) {
     return 'Rent estimates in this comparison come from different reporting periods.';

@@ -34,6 +34,19 @@ export interface SalaryEquivalenceView {
   housingLabel: string;
   hasPersonalCosts: boolean;
   usesActualReference: boolean;
+  /** True when target cities' leftover money was scaled by everyday price levels. */
+  adjustsForPrices: boolean;
+}
+
+/** Scale the reference leftover into a target city's prices (BEA, housing excluded). */
+export function priceAdjustedTarget(
+  targetMonthly: number,
+  reference: Pick<City, 'priceIndex'>,
+  city: Pick<City, 'priceIndex'>
+): number {
+  if (reference.priceIndex == null || city.priceIndex == null || targetMonthly <= 0)
+    return targetMonthly;
+  return (targetMonthly * city.priceIndex) / reference.priceIndex;
 }
 
 function finiteOrNull(value: number | null | undefined): number | null {
@@ -119,6 +132,9 @@ export function analyzeSalaryEquivalence(
       (input) => (input.monthlyExpenses ?? options.monthlyExpenses) + options.monthlySavings > 0
     ),
     usesActualReference: reference?.actualTakeHomeMonthly != null,
+    adjustsForPrices:
+      reference?.city.priceIndex != null &&
+      inputs.some((input) => input !== reference && input.city.priceIndex != null),
     referenceName,
     targetMonthly,
     targetMonthlyValue: monthlyDisplay(targetMonthly),
@@ -130,7 +146,7 @@ export function analyzeSalaryEquivalence(
           : isReference && reference.actualTakeHomeMonthly == null
             ? input.salary
             : minimumSalaryForTarget(
-                targetMonthly as number,
+                priceAdjustedTarget(targetMonthly as number, reference.city, input.city),
                 input.city,
                 optionsForExpenses(options, input.monthlyExpenses)
               );

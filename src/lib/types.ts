@@ -1,8 +1,27 @@
 /** Source of the rent figures currently shown for a city. */
-export type RentSource = 'apartment-list' | 'hud-fmr' | 'none';
+export type RentSource = 'apartment-list' | 'census-acs' | 'hud-fmr' | 'none';
 
 /** What the rent number represents. Sources are not directly interchangeable. */
-export type RentMetric = 'estimated-median' | 'fair-market-rent' | 'unknown';
+export type RentMetric = 'estimated-median' | 'census-adjusted' | 'fair-market-rent' | 'unknown';
+
+/** One piece of a local income tax. `base` picks gross wages or state taxable income. */
+export interface LocalTaxPart {
+  /** Flat share of the base. */
+  rate?: number;
+  /** Marginal rates as [lower bound, rate]; income below the first bound is untaxed. */
+  brackets?: [number, number][];
+  /** Share of the state income tax (Yonkers-style surcharge). */
+  stateTaxShare?: number;
+  /** Fixed yearly amount, e.g. an occupational privilege tax. */
+  annual?: number;
+  base?: 'wages' | 'taxable';
+}
+
+/** Local (county, city, district) income taxes that apply to residents of a place. */
+export interface LocalTax {
+  labels: string[];
+  parts: LocalTaxPart[];
+}
 
 /** Structured city-level facts from a dated ACS 5-year release. */
 export interface CitySnapshot {
@@ -33,6 +52,12 @@ export interface City {
   populationSource: 'acs' | 'apartment-list' | 'simplemaps' | null;
   /** Structured, bundled ACS place facts. */
   citySnapshot: CitySnapshot | null;
+  /** Local income taxes for residents. null = none; undefined = not known for this place. */
+  localTax?: LocalTax | null;
+  /** BEA price level for everything except housing, US average = 100. */
+  priceIndex?: number | null;
+  /** The metro area (or state nonmetro portion) the price level describes. */
+  priceArea?: string | null;
   lat?: number;
   lng?: number;
   /** Where r1/r2/yoy came from. */
@@ -92,7 +117,7 @@ export interface NearbyPlace {
   pop: number | null;
 }
 
-/** Result of resolving bundled HUD rent for an off-list city. */
+/** Result of resolving rent and place data for an off-list city. */
 export interface LookupResult {
   r1: number | null;
   r2: number | null;
@@ -103,6 +128,16 @@ export interface LookupResult {
   rentYear: string;
   lat?: number;
   lng?: number;
+  /** Place details from the bundled Census, BEA and local-tax profile, when found. */
+  profile?: PlaceDetails;
+}
+
+/** Census facts, price level and local taxes for a place outside the rent snapshot. */
+export interface PlaceDetails {
+  citySnapshot: CitySnapshot | null;
+  localTax: LocalTax | null;
+  priceIndex: number | null;
+  priceArea: string | null;
 }
 
 /** One cell in a StatGrid: a figure with its label and an optional colour cue. */
@@ -121,9 +156,10 @@ export interface Budget {
   federalMonthly: number; // federal income tax
   ficaMonthly: number; // Social Security + Medicare
   stateMonthly: number; // state income tax
-  stateRate: number; // state fraction — for the "no state tax" note
-  localMonthly: number; // modeled city/local income tax
-  localRate: number; // city/local effective-rate estimate
+  stateRate: number; // effective state rate (state tax / gross)
+  localMonthly: number; // modeled city/county income tax
+  localRate: number; // effective local rate (local tax / gross)
   localTaxModeled: boolean; // false means a possible local tax is not included
+  localTaxLabels: string[]; // what the local tax line is made of
   effRate: number; // total tax / gross, for the summary label
 }

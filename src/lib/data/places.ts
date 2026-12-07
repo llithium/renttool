@@ -18,7 +18,7 @@ const ALL_LONGITUDE_CELLS = Object.freeze(
   Array.from({ length: LONGITUDE_CELL_COUNT }, (_, index) => index)
 );
 
-function placeKey(city: string, state: string): string {
+export function placeKey(city: string, state: string): string {
   return `${city
     .trim()
     .toLowerCase()

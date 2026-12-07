@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "src" / "lib" / "data"
 RENT = DATA / "apartment-list-rents.json"
 ACS = DATA / "acs-city-facts.json"
+SEED_PROFILES = DATA / "seed-profiles.json"
 
 
 def parse_args() -> argparse.Namespace:
@@ -63,6 +64,7 @@ def main() -> None:
     acs_cities = city_names(acs)
     if rent_cities == acs_cities:
         print(f"City-facts coverage is aligned — {len(rent_cities)} cities", flush=True)
+        refresh_profiles(rent_cities, acs, options.check)
         return
 
     missing = sorted(rent_cities - acs_cities)
@@ -86,6 +88,24 @@ def main() -> None:
     run("scripts/build-acs-city-data.py", "--year", str(year))
     require_aligned_membership()
     print(f"City-facts coverage is aligned — {len(rent_cities)} cities", flush=True)
+    refresh_profiles(rent_cities, acs, options.check)
+
+
+def refresh_profiles(rent_cities: set[str], acs: dict[str, object], check: bool) -> None:
+    """Seed price levels and local taxes must cover exactly the rent cities."""
+    profiled = city_names(load(SEED_PROFILES)) if SEED_PROFILES.exists() else set()
+    if profiled == rent_cities:
+        print(f"Place profiles are aligned — {len(profiled)} cities", flush=True)
+        return
+    if check:
+        print("Place profiles are stale — run bun run data:profiles", flush=True)
+        raise SystemExit(1)
+    meta = acs.get("meta", {})
+    year = meta.get("year") if isinstance(meta, dict) else None
+    if not isinstance(year, int):
+        raise ValueError("ACS snapshot has no numeric release year")
+    print("Rent city membership changed — rebuilding place profiles …", flush=True)
+    run("scripts/build-place-profiles.py", "--year", str(year))
 
 
 if __name__ == "__main__":

@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { ACS_DATA_META, RENT_DATA_META } from '$lib/data/cities';
+  import { ACS_DATA_META, PRICE_DATA_META, RENT_DATA_META } from '$lib/data/cities';
+  import { STATE_TAX_META } from '$lib/budget';
   import fmrMeta from '$lib/data/fmr-meta.json';
 
   let { children }: { children?: Snippet } = $props();
@@ -10,16 +11,25 @@
   <p>
     Rents: <a href={RENT_DATA_META.dataUrl} target="_blank" rel="noopener"
       >Apartment List Rent Estimates</a
-    >, {RENT_DATA_META.label}, citywide estimates. Cities without them use
+    >, {RENT_DATA_META.label}, citywide estimates. Other towns use Census rents adjusted to today's
+    market, or
     <a href="https://www.huduser.gov/portal/datasets/fmr.html" target="_blank" rel="noopener"
       >{fmrMeta.year} HUD Fair Market Rents</a
-    >. Facts:
+    >
+    when neither is available. Facts:
     <a href={ACS_DATA_META.dataUrl} target="_blank" rel="noopener"
       >U.S. Census Bureau {ACS_DATA_META.label}</a
+    >. Everyday prices:
+    <a href={PRICE_DATA_META.dataUrl} target="_blank" rel="noopener"
+      >BEA Regional Price Parities, {PRICE_DATA_META.year}</a
     >. Places and populations:
     <a href="https://simplemaps.com/data/us-cities" target="_blank" rel="noopener">SimpleMaps</a>
     (CC BY 4.0). City summaries from Wikipedia. Taxes are estimates for a single filer with the standard
-    deduction (2027 federal brackets, 2026 state rates) and aren't tax advice.
+    deduction: 2027 federal brackets,
+    <a href={STATE_TAX_META.dataUrl} target="_blank" rel="noopener"
+      >{STATE_TAX_META.year} state brackets</a
+    >
+    and {STATE_TAX_META.year} local rates. They aren't tax advice.
     {@render children?.()}
   </p>
   <p class="pc-foot-links">

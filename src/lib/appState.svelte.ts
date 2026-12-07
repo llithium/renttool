@@ -4,7 +4,8 @@ import {
   restoreCity,
   type PlanSuggestion
 } from '$lib/cityCatalog.svelte';
-import { findSeedCity } from '$lib/data/cities';
+import { CENSUS_RENT_LABEL, findSeedCity } from '$lib/data/cities';
+import { taxNote } from '$lib/budget';
 import {
   ComparisonSet,
   LEGACY_PLAN_STORAGE_KEY,
@@ -598,15 +599,33 @@ export class RentPlanWorkspace {
   }
 
   private applyRentLookup(name: string, result: LookupResult): void {
-    if (result.source === 'none') return;
+    if (result.source === 'none' && !result.profile) return;
+    const city = this.cityCatalog.byName(name);
+    const profile = result.profile;
     this.cityCatalog.patch(name, {
-      r1: result.r1,
-      r2: result.r2,
-      yoy: result.yoy,
-      source: result.source,
-      rentMetric: result.rentMetric,
-      rentArea: result.rentArea,
-      rentYear: result.rentYear
+      ...(result.source !== 'none'
+        ? {
+            r1: result.r1,
+            r2: result.r2,
+            yoy: result.yoy,
+            source: result.source,
+            rentMetric: result.rentMetric,
+            rentArea: result.rentArea,
+            rentYear: result.rentYear
+          }
+        : {}),
+      ...(profile
+        ? {
+            citySnapshot: profile.citySnapshot ?? city?.citySnapshot ?? null,
+            ...(profile.citySnapshot
+              ? { pop: profile.citySnapshot.population, populationSource: 'acs' as const }
+              : {}),
+            localTax: profile.localTax,
+            priceIndex: profile.priceIndex,
+            priceArea: profile.priceArea,
+            tax: taxNote(city?.state ?? '', profile.localTax)
+          }
+        : {})
     });
     this.persistImmediately();
   }
@@ -976,7 +995,8 @@ export class RentPlanWorkspace {
       this.comparisonSet.restore({ resolveCity: (name) => this.cityByName(name) });
       this.cityCatalog.addMissing(this.comparisonSet.entries.map((entry) => entry.city));
 
-      // Stored off-list rents belong to a release; resolve them again after a HUD refresh.
+      // Stored off-list rents belong to a release; resolve them again after a data refresh
+      // (or when the record predates place profiles).
       const referenced = new Map(
         [...(this.selected ? [this.selected] : []), ...this.compareCities].map((city) => [
           city.name,
@@ -984,7 +1004,13 @@ export class RentPlanWorkspace {
         ])
       );
       for (const city of referenced.values()) {
-        if (city.source !== 'hud-fmr' || city.rentYear === fmrMeta.year) continue;
+        const stale =
+          city.source === 'hud-fmr'
+            ? city.rentYear !== fmrMeta.year || city.localTax === undefined
+            : city.source === 'census-acs'
+              ? city.rentYear !== CENSUS_RENT_LABEL
+              : false;
+        if (!stale) continue;
         this.cityCatalog.patch(city.name, { r1: null, r2: null, yoy: null });
         this.scheduleLookup(
           { label: city.name, city: city.city, state: city.state, lat: city.lat, lng: city.lng },
