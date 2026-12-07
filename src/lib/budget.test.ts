@@ -3,14 +3,14 @@ import { computeBudget, federalTax, ficaTax, salaryForRent } from './budget';
 
 describe('budget math', () => {
   it('applies federal brackets progressively', () => {
-    expect(federalTax(16_100)).toBe(0);
-    expect(federalTax(28_500)).toBeCloseTo(1_240);
-    expect(federalTax(66_500)).toBeCloseTo(5_800);
+    expect(federalTax(16_600)).toBe(0);
+    expect(federalTax(29_400)).toBeCloseTo(1_280);
+    expect(federalTax(68_625)).toBeCloseTo(5_987);
   });
 
   it('caps Social Security and adds additional Medicare', () => {
     expect(ficaTax(100_000)).toBeCloseTo(7_650);
-    expect(ficaTax(250_000)).toBeCloseTo(184_500 * 0.062 + 250_000 * 0.0145 + 50_000 * 0.009);
+    expect(ficaTax(250_000)).toBeCloseTo(192_300 * 0.062 + 250_000 * 0.0145 + 50_000 * 0.009);
   });
 
   it('adds known local tax without double-counting it in the state rate', () => {

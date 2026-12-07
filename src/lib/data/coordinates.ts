@@ -109,5 +109,13 @@ export const COORDS: Record<string, [number, number]> = {
   'Lincoln, NE': [40.8136, -96.7026],
   'El Paso, TX': [31.7619, -106.485],
   'Wichita, KS': [37.6872, -97.3301],
-  'Shreveport, LA': [32.5252, -93.7502]
+  'Shreveport, LA': [32.5252, -93.7502],
+  // Catalog places with no exact SimpleMaps match (Census 2024 Gazetteer internal points).
+  'Collingswood, NJ': [39.9153, -75.0784],
+  'Four Corners, FL': [28.3332, -81.6475],
+  'Norwood, MA': [42.1874, -71.196],
+  'Stoneham, MA': [42.4742, -71.0977],
+  'Tysons Corner, VA': [38.9214, -77.2276],
+  'Ventura, CA': [34.2678, -119.2542],
+  'Weymouth Town, MA': [42.2073, -70.9437]
 };

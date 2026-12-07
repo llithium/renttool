@@ -73,23 +73,24 @@ export const EST_LOCAL_RATE: Record<string, number> = {
   'Toledo, OH': 0.025
 };
 
-// --- Federal, single filer (official 2026 figures, source: Tax Foundation) ---
+// --- Federal, single filer (official 2027 figures, source: IRS Rev. Proc. 2026-35) ---
+// A job offer weighed now is mostly paid in 2027, so the estimate uses next year's figures.
 // Assumes standard deduction; used only for the take-home estimate, not tax advice.
-const FED_STD_DEDUCTION = 16_100; // 2026 single standard deduction
-/** 2026 single-filer marginal brackets as [upper-bound of taxable income, rate]; last is the top rate. */
+const FED_STD_DEDUCTION = 16_600; // 2027 single standard deduction
+/** 2027 single-filer marginal brackets as [upper-bound of taxable income, rate]; last is the top rate. */
 const FED_BRACKETS: [number, number][] = [
-  [12_400, 0.1],
-  [50_400, 0.12],
-  [105_700, 0.22],
-  [201_775, 0.24],
-  [256_225, 0.32],
-  [640_600, 0.35],
+  [12_800, 0.1],
+  [52_025, 0.12],
+  [109_125, 0.22],
+  [208_325, 0.24],
+  [264_550, 0.32],
+  [661_375, 0.35],
   [Infinity, 0.37]
 ];
 
-// FICA (2026)
+// FICA (2027)
 const SS_RATE = 0.062;
-const SS_WAGE_BASE = 184_500; // 2026 Social Security wage base
+const SS_WAGE_BASE = 192_300; // 2027 Social Security wage base (SSA, Oct 2026)
 const MEDICARE_RATE = 0.0145;
 const ADDL_MEDICARE_RATE = 0.009;
 const ADDL_MEDICARE_THRESHOLD = 200_000; // single filer

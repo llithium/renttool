@@ -131,7 +131,7 @@ unknown, deprecated, or non-canonical classes. Class ordering is left to
 | ------------------------------------------- | ------------------- | ---------- | ------------------------------------------------ |
 | **Photon** (OSM)                            | `/api/city-suggest` | none       | City autocomplete + coordinates                  |
 | **Apartment List Rent Estimates** (bundled) | none                | none       | Monthly city 1BR/2BR estimates                   |
-| **Census ACS 5-year** (bundled)             | none                | none       | Structured facts for 606 Census places           |
+| **Census ACS 5-year** (bundled)             | none                | none       | Structured facts for 628 Census places           |
 | **Unsplash / Wikimedia Commons**            | bundled             | none       | One credited photo per city                      |
 | **Wikipedia REST summary**                  | browser request     | none       | Lead paragraph for the city, when one exists     |
 | **FCC Area API**                            | `/api/geocode`      | none       | Coords → county FIPS                             |
@@ -143,8 +143,8 @@ unknown, deprecated, or non-canonical classes. Class ordering is left to
 - `UNSPLASH_ACCESS_KEY` is only needed by maintainers running `bun run images:unsplash`; it is not
   needed by the deployed app.
 
-The app **degrades gracefully** and needs **no keys at all**: 606 cities use the bundled
-September 2026 Apartment List snapshot, and cities outside that snapshot resolve through the
+The app **degrades gracefully** and needs **no keys at all**: 628 cities use the bundled
+November 2026 Apartment List snapshot, and cities outside that snapshot resolve through the
 bundled county-level HUD Fair Market Rents table
 (`src/lib/data/fmr-county.json`, ~3,200 counties). HUD lookups require no runtime network
 request or API key.
