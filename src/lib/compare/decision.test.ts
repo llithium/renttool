@@ -165,4 +165,30 @@ describe('comparison decision', () => {
     expect(view.briefs.takeHome.leaders).toEqual([]);
     expect(view.entries[0].metrics.salary.value).toBe('—');
   });
+  it('compares everyday prices and what is left after rent at local prices', () => {
+    const view = analyzeComparison([
+      { city: { ...city('Cheap, TX', 1000), priceIndex: 95 }, salary: 80000 },
+      { city: { ...city('Pricey, CA', 1000), priceIndex: 112.4 }, salary: 80000 }
+    ]);
+    const [cheap, pricey] = view.entries;
+    expect(cheap.metrics.prices.value).toBe('5% below');
+    expect(pricey.metrics.prices.value).toBe('12% above');
+    expect(cheap.metrics.prices.tone).toBe('best');
+    const after = cheap.metrics.after.number!;
+    expect(cheap.metrics.afterAtPrices.number).toBe(Math.round((after * 100) / 95));
+    expect(cheap.metrics.afterAtPrices.tone).toBe('best');
+    expect(view.affordabilityMetrics.map((metric) => metric.key)).toContain('afterAtPrices');
+    expect(view.affordabilityMetrics.find((metric) => metric.key === 'afterAtPrices')?.label).toBe(
+      'Take-home after 1BR, adjusted for local prices'
+    );
+  });
+  it('leaves price rows out when no place has price data', () => {
+    const view = analyzeComparison([
+      entry('Alpha, TX', 80000, 1000),
+      entry('Beta, TX', 80000, 1200)
+    ]);
+    const keys = view.affordabilityMetrics.map((metric) => metric.key);
+    expect(keys).not.toContain('prices');
+    expect(keys).not.toContain('afterAtPrices');
+  });
 });
