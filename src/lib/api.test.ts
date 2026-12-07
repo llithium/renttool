@@ -174,4 +174,83 @@ describe('request failure contracts', () => {
     });
     expect(fetch).toHaveBeenNthCalledWith(2, '/api/fmr?state=12&county=057', { signal });
   });
+
+  it('prefers Census-based rent and returns place details for a named place', async () => {
+    const localTax = {
+      labels: ['Scranton earned income tax'],
+      parts: [{ rate: 0.034, base: 'wages' }]
+    };
+    const fetch = vi.fn().mockResolvedValueOnce(
+      Response.json({
+        ok: true,
+        r1: 880,
+        r2: 1090,
+        rentLabel: "2020–2024 Census median rents adjusted to today's market",
+        citySnapshot: {
+          population: 76_033,
+          householdIncome: 50_739,
+          commuteMinutes: 19.3,
+          renterShare: 50.1,
+          rentalVacancy: 5.7
+        },
+        priceIndex: 96.1,
+        priceArea: 'Scranton--Wilkes-Barre, PA metro area',
+        localTax
+      })
+    );
+    vi.stubGlobal('fetch', fetch);
+    const signal = new AbortController().signal;
+    await expect(
+      lookupRent(41.4, -75.66, signal, { city: 'Scranton', state: 'PA' })
+    ).resolves.toEqual({
+      r1: 880,
+      r2: 1090,
+      yoy: null,
+      source: 'census-acs',
+      rentMetric: 'census-adjusted',
+      rentArea: 'Scranton, PA',
+      rentYear: "2020–2024 Census median rents adjusted to today's market",
+      profile: {
+        citySnapshot: {
+          population: 76_033,
+          householdIncome: 50_739,
+          commuteMinutes: 19.3,
+          renterShare: 50.1,
+          rentalVacancy: 5.7
+        },
+        localTax,
+        priceIndex: 96.1,
+        priceArea: 'Scranton--Wilkes-Barre, PA metro area'
+      }
+    });
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(fetch).toHaveBeenCalledWith('/api/place?city=Scranton&state=PA', { signal });
+  });
+
+  it('falls back to HUD rent but keeps place details when Census has no rent', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(
+        Response.json({
+          ok: true,
+          r1: null,
+          r2: null,
+          priceIndex: 88,
+          priceArea: 'Texas outside metro areas',
+          localTax: null,
+          citySnapshot: null
+        })
+      )
+      .mockResolvedValueOnce(Response.json({ ok: true, stateFips: '48', countyFips: '377' }))
+      .mockResolvedValueOnce(
+        Response.json({ ok: true, r1: 700, r2: 900, county: '', year: 'FY2027' })
+      );
+    vi.stubGlobal('fetch', fetch);
+    const result = await lookupRent(30.3, -104.0, undefined, { city: 'Marfa', state: 'TX' });
+    expect(result).toMatchObject({
+      source: 'hud-fmr',
+      r1: 700,
+      profile: { priceIndex: 88, priceArea: 'Texas outside metro areas', localTax: null }
+    });
+  });
 });

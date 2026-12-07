@@ -17,6 +17,7 @@ export function pctTrend(yoy: number | null | undefined): string {
 
 export function rentMetricLabel(metric: RentMetric, bedrooms: '1BR' | '2BR' = '1BR'): string {
   if (metric === 'estimated-median') return `Estimated median ${bedrooms} rent`;
+  if (metric === 'census-adjusted') return `Estimated ${bedrooms} rent (Census-based)`;
   if (metric === 'fair-market-rent') return `${bedrooms} Fair Market Rent`;
   return `${bedrooms} rent`;
 }
@@ -27,3 +28,10 @@ export function sentenceLabel(label: string): string {
 }
 
 /** Population fact text for a place-level estimate. */
+
+/** "6% above the US average" / "3% below the US average" / "about the US average". */
+export function priceLevelText(index: number): string {
+  const difference = Math.round(index - 100);
+  if (difference === 0) return 'about the US average';
+  return `${Math.abs(difference)}% ${difference > 0 ? 'above' : 'below'} the US average`;
+}

@@ -1,0 +1,2135 @@
+{
+  "meta": {
+    "note": "Hand-maintained local income tax rules. Ohio municipal and Pennsylvania EIT rates are downloaded at build time; everything here is checked once a year.",
+    "taxYear": 2026,
+    "sources": {
+      "MD": "https://dls.maryland.gov/pubs/prod/NoPblTabPDF/2026CountyLocalTaxRates.pdf",
+      "MD-graduated": "https://www.marylandcomptroller.gov/content/dam/mdcomp/md/state-payroll/memos/2026/2026-maryland-state-and-local-withholding-information.pdf",
+      "IN": "https://www.in.gov/dor/files/dn01.pdf (Departmental Notice #1, effective Oct. 1, 2026)",
+      "KY": "https://kaco.org/media/7051/2026-databrief-occupationaltaxes.pdf",
+      "MI": "https://www.michigan.gov/taxes/questions/iit/accordion/general/what-cities-impose-an-income-tax",
+      "NYC": "https://www.nycaccountingconsulting.com/nyc-resident-income-tax-rates-2026/",
+      "OH": "https://thefinder.tax.ohio.gov/?tab=fileDownloads (Municipal)",
+      "PA": "https://apps.dced.pa.gov/munstats-public/ReportInformation2.aspx?report=EitWithCollector_Dyn_Excel&type=R"
+    }
+  },
+  "counties": {
+    "MD": {
+      "24001": {
+        "label": "Allegany County income tax",
+        "parts": [
+          {
+            "rate": 0.032,
+            "base": "taxable"
+          }
+        ]
+      },
+      "24510": {
+        "label": "Baltimore City income tax",
+        "parts": [
+          {
+            "rate": 0.032,
+            "base": "taxable"
+          }
+        ]
+      },
+      "24009": {
+        "label": "Calvert County income tax",
+        "parts": [
+          {
+            "rate": 0.032,
+            "base": "taxable"
+          }
+        ]
+      },
+      "24011": {
+        "label": "Caroline County income tax",
+        "parts": [
+          {
+            "rate": 0.032,
+            "base": "taxable"
+          }
+        ]
+      },
+      "24013": {
+        "label": "Carroll County income tax",
+        "parts": [
+          {
+            "rate": 0.0303,
+            "base": "taxable"
+          }
+        ]
+      },
+      "24015": {
+        "label": "Cecil County income tax",
+        "parts": [
+          {
+            "rate": 0.0274,
+            "base": "taxable"
+          }
+        ]
+      },
+      "24017": {
+        "label": "Charles County income tax",
+        "parts": [
+          {
+            "rate": 0.0303,
+            "base": "taxable"
+          }
+        ]
+      },
+      "24019": {
+        "label": "Dorchester County income tax",
+        "parts": [
+          {
+            "rate": 0.033,
+            "base": "taxable"
+          }
+        ]
+      },
+      "24023": {
+        "label": "Garrett County income tax",
+        "parts": [
+          {
+            "rate": 0.0265,
+            "base": "taxable"
+          }
+        ]
+      },
+      "24025": {
+        "label": "Harford County income tax",
+        "parts": [
+          {
+            "rate": 0.0306,
+            "base": "taxable"
+          }
+        ]
+      },
+      "24027": {
+        "label": "Howard County income tax",
+        "parts": [
+          {
+            "rate": 0.032,
+            "base": "taxable"
+          }
+        ]
+      },
+      "24029": {
+        "label": "Kent County income tax",
+        "parts": [
+          {
+            "rate": 0.033,
+            "base": "taxable"
+          }
+        ]
+      },
+      "24031": {
+        "label": "Montgomery County income tax",
+        "parts": [
+          {
+            "rate": 0.032,
+            "base": "taxable"
+          }
+        ]
+      },
+      "24033": {
+        "label": "Prince George's County income tax",
+        "parts": [
+          {
+            "rate": 0.032,
+            "base": "taxable"
+          }
+        ]
+      },
+      "24035": {
+        "label": "Queen Anne's County income tax",
+        "parts": [
+          {
+            "rate": 0.032,
+            "base": "taxable"
+          }
+        ]
+      },
+      "24037": {
+        "label": "St. Mary's County income tax",
+        "parts": [
+          {
+            "rate": 0.032,
+            "base": "taxable"
+          }
+        ]
+      },
+      "24039": {
+        "label": "Somerset County income tax",
+        "parts": [
+          {
+            "rate": 0.032,
+            "base": "taxable"
+          }
+        ]
+      },
+      "24041": {
+        "label": "Talbot County income tax",
+        "parts": [
+          {
+            "rate": 0.024,
+            "base": "taxable"
+          }
+        ]
+      },
+      "24043": {
+        "label": "Washington County income tax",
+        "parts": [
+          {
+            "rate": 0.0295,
+            "base": "taxable"
+          }
+        ]
+      },
+      "24045": {
+        "label": "Wicomico County income tax",
+        "parts": [
+          {
+            "rate": 0.032,
+            "base": "taxable"
+          }
+        ]
+      },
+      "24047": {
+        "label": "Worcester County income tax",
+        "parts": [
+          {
+            "rate": 0.0225,
+            "base": "taxable"
+          }
+        ]
+      },
+      "24003": {
+        "label": "Anne Arundel County income tax",
+        "parts": [
+          {
+            "brackets": [
+              [0, 0.027],
+              [50000, 0.0294],
+              [400000, 0.032]
+            ],
+            "base": "taxable"
+          }
+        ]
+      },
+      "24021": {
+        "label": "Frederick County income tax",
+        "parts": [
+          {
+            "brackets": [
+              [0, 0.0225],
+              [25000, 0.0275],
+              [50000, 0.0296],
+              [150000, 0.032]
+            ],
+            "base": "taxable"
+          }
+        ]
+      },
+      "24005": {
+        "label": "Baltimore County income tax",
+        "parts": [
+          {
+            "rate": 0.032,
+            "base": "taxable"
+          }
+        ]
+      }
+    },
+    "IN": {
+      "18001": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.016,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18093": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0175,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18003": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0159,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18095": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0225,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18005": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0175,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18097": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0202,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18007": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0179,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18099": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0125,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18009": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.025,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18101": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.025,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18011": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0171,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18103": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0254,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18013": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.025234,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18105": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0214,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18015": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.024733,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18107": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0265,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18017": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0295,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18109": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0272,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18019": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.02,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18111": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18021": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0235,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18113": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0175,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18023": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0265,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18115": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.02,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18025": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0165,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18117": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0175,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18027": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.015,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18119": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.025,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18029": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.014,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18121": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0265,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18031": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0245,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18123": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.014,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18033": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0213,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18125": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.012,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18035": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.015,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18127": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.005,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18037": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.012,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18129": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0145,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18039": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.02,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18131": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0285,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18041": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0282,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18133": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.023,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18043": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0189,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18135": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.03,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18045": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.021,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18137": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0238,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18047": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.017,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18139": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0215,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18049": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0288,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18141": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0175,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18051": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.013,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18143": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0216,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18053": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0275,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18145": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.017,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18055": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0235,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18147": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.008,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18057": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.011,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18149": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0171,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18059": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0194,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18151": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0199,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18061": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18153": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.017,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18063": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.017,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18155": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0145,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18065": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0202,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18157": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0128,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18067": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0235,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18159": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.026,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18069": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0195,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18161": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0275,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18071": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.021,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18163": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0125,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18073": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.02864,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18165": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.015,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18075": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.025,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18167": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.02,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18077": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0103,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18169": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.029,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18079": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.025,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18171": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0212,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18081": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.014,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18173": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18083": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.017,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18175": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.02,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18085": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18177": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0125,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18087": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0165,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18179": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.021,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18089": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.015,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18181": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0232,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18091": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.0145,
+            "base": "taxable"
+          }
+        ]
+      },
+      "18183": {
+        "label": "County income tax",
+        "parts": [
+          {
+            "rate": 0.016829,
+            "base": "taxable"
+          }
+        ]
+      }
+    },
+    "KY": {
+      "21001": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.005,
+            "base": "wages"
+          }
+        ]
+      },
+      "21081": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.025,
+            "base": "wages"
+          }
+        ]
+      },
+      "21149": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21003": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21083": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21085": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.005,
+            "base": "wages"
+          }
+        ]
+      },
+      "21165": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.0125,
+            "base": "wages"
+          }
+        ]
+      },
+      "21007": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.015,
+            "base": "wages"
+          }
+        ]
+      },
+      "21167": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21169": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21011": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.02,
+            "base": "wages"
+          }
+        ]
+      },
+      "21091": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.016,
+            "base": "wages"
+          }
+        ]
+      },
+      "21171": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21093": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21173": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.02,
+            "base": "wages"
+          }
+        ]
+      },
+      "21015": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.008,
+            "base": "wages"
+          }
+        ]
+      },
+      "21175": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.015,
+            "base": "wages"
+          }
+        ]
+      },
+      "21017": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.0125,
+            "base": "wages"
+          }
+        ]
+      },
+      "21097": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.015,
+            "base": "wages"
+          }
+        ]
+      },
+      "21019": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21099": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.008,
+            "base": "wages"
+          }
+        ]
+      },
+      "21179": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.005,
+            "base": "wages"
+          }
+        ]
+      },
+      "21021": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.0125,
+            "base": "wages"
+          }
+        ]
+      },
+      "21101": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21181": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21183": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.0125,
+            "base": "wages"
+          }
+        ]
+      },
+      "21025": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.02,
+            "base": "wages"
+          }
+        ]
+      },
+      "21105": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21107": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.005,
+            "base": "wages"
+          }
+        ]
+      },
+      "21109": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.018500000000000003,
+            "base": "wages"
+          }
+        ]
+      },
+      "21031": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21111": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.0125,
+            "base": "wages"
+          }
+        ]
+      },
+      "21191": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21033": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.015,
+            "base": "wages"
+          }
+        ]
+      },
+      "21113": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21193": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21115": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.005,
+            "base": "wages"
+          }
+        ]
+      },
+      "21195": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21037": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.009000000000000001,
+            "base": "wages"
+          }
+        ]
+      },
+      "21117": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.006999999999999999,
+            "base": "wages"
+          }
+        ]
+      },
+      "21197": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.0175,
+            "base": "wages"
+          }
+        ]
+      },
+      "21199": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21041": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.015,
+            "base": "wages"
+          }
+        ]
+      },
+      "21121": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21201": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.015,
+            "base": "wages"
+          }
+        ]
+      },
+      "21043": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21203": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.015,
+            "base": "wages"
+          }
+        ]
+      },
+      "21125": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21205": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.015,
+            "base": "wages"
+          }
+        ]
+      },
+      "21207": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21049": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.015,
+            "base": "wages"
+          }
+        ]
+      },
+      "21209": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21051": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21131": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21211": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21053": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.0125,
+            "base": "wages"
+          }
+        ]
+      },
+      "21213": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.0125,
+            "base": "wages"
+          }
+        ]
+      },
+      "21055": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.015,
+            "base": "wages"
+          }
+        ]
+      },
+      "21215": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.008,
+            "base": "wages"
+          }
+        ]
+      },
+      "21057": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.0125,
+            "base": "wages"
+          }
+        ]
+      },
+      "21137": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21217": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21059": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21139": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21219": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21141": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.0075,
+            "base": "wages"
+          }
+        ]
+      },
+      "21063": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21065": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.02,
+            "base": "wages"
+          }
+        ]
+      },
+      "21151": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21225": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.005,
+            "base": "wages"
+          }
+        ]
+      },
+      "21067": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.0225,
+            "base": "wages"
+          }
+        ]
+      },
+      "21153": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21227": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21155": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21229": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.0075,
+            "base": "wages"
+          }
+        ]
+      },
+      "21157": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21231": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.009000000000000001,
+            "base": "wages"
+          }
+        ]
+      },
+      "21073": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21159": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.02,
+            "base": "wages"
+          }
+        ]
+      },
+      "21161": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21235": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21077": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21145": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.01,
+            "base": "wages"
+          }
+        ]
+      },
+      "21237": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.0125,
+            "base": "wages"
+          }
+        ]
+      },
+      "21079": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.02,
+            "base": "wages"
+          }
+        ]
+      },
+      "21147": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.015,
+            "base": "wages"
+          }
+        ]
+      },
+      "21239": {
+        "label": "County occupational tax",
+        "parts": [
+          {
+            "rate": 0.015,
+            "base": "wages"
+          }
+        ]
+      }
+    },
+    "OR": {
+      "41051": {
+        "label": "Multnomah County preschool tax",
+        "parts": [
+          {
+            "brackets": [
+              [125000, 0.015],
+              [250000, 0.03]
+            ],
+            "base": "taxable"
+          }
+        ]
+      }
+    }
+  },
+  "cities": {
+    "Louisville|KY": {
+      "replaceCounty": true,
+      "label": "Louisville Metro occupational tax",
+      "parts": [
+        {
+          "rate": 0.022,
+          "base": "wages"
+        }
+      ]
+    },
+    "Lexington|KY": {
+      "replaceCounty": true,
+      "label": "Lexington-Fayette occupational tax",
+      "parts": [
+        {
+          "rate": 0.0225,
+          "base": "wages"
+        }
+      ]
+    },
+    "Bowling Green|KY": {
+      "label": "Bowling Green occupational tax",
+      "parts": [
+        {
+          "rate": 0.0185,
+          "base": "wages"
+        }
+      ]
+    },
+    "New York|NY": {
+      "label": "New York City income tax",
+      "parts": [
+        {
+          "brackets": [
+            [0, 0.03078],
+            [12000, 0.03762],
+            [25000, 0.03819],
+            [50000, 0.03876]
+          ],
+          "base": "taxable"
+        }
+      ]
+    },
+    "Yonkers|NY": {
+      "label": "Yonkers resident surcharge",
+      "parts": [
+        {
+          "stateTaxShare": 0.1675
+        }
+      ]
+    },
+    "Kansas City|MO": {
+      "label": "Kansas City earnings tax",
+      "parts": [
+        {
+          "rate": 0.01,
+          "base": "wages"
+        }
+      ]
+    },
+    "St. Louis|MO": {
+      "label": "St. Louis earnings tax",
+      "parts": [
+        {
+          "rate": 0.01,
+          "base": "wages"
+        }
+      ]
+    },
+    "Kansas City|KS": {
+      "label": "Kansas City, KS earnings tax",
+      "parts": [
+        {
+          "rate": 0.01,
+          "base": "wages"
+        }
+      ]
+    },
+    "Wilmington|DE": {
+      "label": "Wilmington earned income tax",
+      "parts": [
+        {
+          "rate": 0.0125,
+          "base": "wages"
+        }
+      ]
+    },
+    "Birmingham|AL": {
+      "label": "Birmingham occupational tax",
+      "parts": [
+        {
+          "rate": 0.01,
+          "base": "wages"
+        }
+      ]
+    },
+    "Bessemer|AL": {
+      "label": "Bessemer occupational tax",
+      "parts": [
+        {
+          "rate": 0.01,
+          "base": "wages"
+        }
+      ]
+    },
+    "Gadsden|AL": {
+      "label": "Gadsden occupational tax",
+      "parts": [
+        {
+          "rate": 0.02,
+          "base": "wages"
+        }
+      ]
+    },
+    "Denver|CO": {
+      "label": "Denver occupational privilege tax",
+      "parts": [
+        {
+          "annual": 69
+        }
+      ]
+    },
+    "Aurora|CO": {
+      "label": "Aurora occupational privilege tax",
+      "parts": [
+        {
+          "annual": 24
+        }
+      ]
+    },
+    "Greenwood Village|CO": {
+      "label": "Greenwood Village occupational privilege tax",
+      "parts": [
+        {
+          "annual": 24
+        }
+      ]
+    },
+    "Glendale|CO": {
+      "label": "Glendale occupational privilege tax",
+      "parts": [
+        {
+          "annual": 60
+        }
+      ]
+    },
+    "Sheridan|CO": {
+      "label": "Sheridan occupational privilege tax",
+      "parts": [
+        {
+          "annual": 36
+        }
+      ]
+    },
+    "Portland|OR": {
+      "label": "Portland arts tax",
+      "parts": [
+        {
+          "annual": 35
+        }
+      ]
+    }
+  },
+  "groups": [
+    {
+      "label": "Metro supportive housing tax",
+      "state": "OR",
+      "cities": [
+        "Portland",
+        "Beaverton",
+        "Gresham",
+        "Hillsboro",
+        "Lake Oswego",
+        "Tigard",
+        "Tualatin",
+        "Wilsonville",
+        "Milwaukie",
+        "Happy Valley",
+        "Oregon City",
+        "West Linn",
+        "Troutdale",
+        "Fairview",
+        "Wood Village",
+        "Gladstone",
+        "Cornelius",
+        "Forest Grove",
+        "Durham",
+        "King City",
+        "Sherwood",
+        "Johnson City",
+        "Maywood Park",
+        "Rivergrove",
+        "Aloha",
+        "Bethany",
+        "Oak Grove",
+        "Cedar Mill",
+        "Garden Home-Whitford",
+        "Raleigh Hills",
+        "West Haven-Sylvan",
+        "Bull Mountain",
+        "Jennings Lodge",
+        "Oatfield",
+        "Rockcreek",
+        "Metzger",
+        "Cedar Hills",
+        "Beavercreek"
+      ],
+      "parts": [
+        {
+          "brackets": [[125000, 0.01]],
+          "base": "taxable"
+        }
+      ]
+    },
+    {
+      "label": "City income tax",
+      "state": "MI",
+      "rate": 0.01,
+      "cities": [
+        "Albion",
+        "Battle Creek",
+        "Benton Harbor",
+        "Big Rapids",
+        "East Lansing",
+        "Flint",
+        "Grayling",
+        "Hamtramck",
+        "Hudson",
+        "Ionia",
+        "Jackson",
+        "Lansing",
+        "Lapeer",
+        "Muskegon",
+        "Muskegon Heights",
+        "Pontiac",
+        "Port Huron",
+        "Portland",
+        "Springfield",
+        "Walker"
+      ]
+    },
+    {
+      "label": "City income tax",
+      "state": "MI",
+      "rate": 0.015,
+      "cities": ["Grand Rapids", "Saginaw"]
+    },
+    {
+      "label": "City income tax",
+      "state": "MI",
+      "rate": 0.02,
+      "cities": ["Highland Park"]
+    },
+    {
+      "label": "City income tax",
+      "state": "MI",
+      "rate": 0.024,
+      "cities": ["Detroit"]
+    }
+  ]
+}

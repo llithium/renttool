@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { City } from '$lib/types';
-  import { money } from '$lib/format';
+  import { money, priceLevelText } from '$lib/format';
+  import { PRICE_DATA_META } from '$lib/data/cities';
   import { STATE_NAME } from '$lib/data/states';
   import { googleMapsUrl } from '$lib/postcard';
   import { wikipediaUrl } from '$lib/wikipedia';
@@ -34,7 +35,13 @@
         label: '1-bed rent, past year',
         value: city.yoy === 0 ? 'Flat' : `${city.yoy > 0 ? '+' : '−'}${Math.abs(city.yoy)}%`
       });
-    if (city.tax) list.push({ label: 'State income tax', value: city.tax });
+    if (city.priceIndex != null)
+      list.push({
+        label: 'Prices besides rent',
+        value: priceLevelText(city.priceIndex).replace(/^./, (letter) => letter.toUpperCase())
+      });
+    if (city.tax)
+      list.push({ label: city.localTax ? 'Income taxes' : 'State income tax', value: city.tax });
     return list;
   });
 </script>
@@ -82,7 +89,15 @@
       Rent: {city.rentArea}{city.rentYear ? `, ${city.rentYear}` : ''}{city.rentMetric ===
       'fair-market-rent'
         ? '. HUD Fair Market Rents are area-wide 40th-percentile rents with utilities.'
-        : ''}
+        : city.rentMetric === 'census-adjusted'
+          ? ". Apartment List doesn't cover this town."
+          : ''}
+    </p>
+  {/if}
+  {#if city.priceIndex != null && city.priceArea}
+    <p class="pc-living-src">
+      Prices: {city.priceArea}, {PRICE_DATA_META.year} BEA Regional Price Parities for goods, utilities
+      and services other than housing.
     </p>
   {/if}
 </section>

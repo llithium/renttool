@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { RentPlanPresentation } from '$lib/rentPlanPresentation.svelte';
   import type { City } from '$lib/types';
-  import { money } from '$lib/format';
+  import { money, priceLevelText } from '$lib/format';
   import { housingRent } from '$lib/planning';
   import { readRent } from '$lib/postcard';
   import { STATE_NAME } from '$lib/data/states';
@@ -42,7 +42,17 @@
             label: `${STATE_NAME[city.state] ?? city.state} income tax`,
             amount: budget.stateMonthly
           },
-          ...(budget.localMonthly > 0 ? [{ label: 'Local tax', amount: budget.localMonthly }] : [])
+          ...(budget.localMonthly > 0
+            ? [
+                {
+                  label:
+                    budget.localTaxLabels.length === 1
+                      ? sentenceCase(budget.localTaxLabels[0])
+                      : 'Local income taxes',
+                  amount: budget.localMonthly
+                }
+              ]
+            : [])
         ]
       : []
   );
@@ -65,6 +75,10 @@
     const sentence = parts.join('; ');
     return sentence[0].toUpperCase() + sentence.slice(1) + '.';
   });
+
+  function sentenceCase(label: string) {
+    return label ? label[0].toUpperCase() + label.slice(1) : label;
+  }
 
   function fitWord(amount: number) {
     const fit = readRent(amount, ceiling).fit;
@@ -104,9 +118,19 @@
     <p class="pc-lede">
       Out of about {money(takeHome)} take-home a month{presentation.actualTakeHomeMonthly != null
         ? ' (the amount you entered)'
-        : `, after an estimated ${money(taxTotal)} in federal, FICA and ${STATE_NAME[city.state] ?? city.state} tax`}.
+        : `, after an estimated ${money(taxTotal)} in federal, FICA${budget.localMonthly > 0 ? `, ${STATE_NAME[city.state] ?? city.state} and local` : ` and ${STATE_NAME[city.state] ?? city.state}`} tax`}.
       {others}
     </p>
+    {#if city.priceIndex != null && left != null && left > 0}
+      <p class="pc-lede" data-testid="price-level">
+        {#if Math.abs(city.priceIndex - 100) >= 2}
+          Everyday prices here run {priceLevelText(city.priceIndex)}, so the {money(left)} left over buys
+          about what {money((left * 100) / city.priceIndex)} would in a typical US city.
+        {:else}
+          Everyday prices here are close to the US average.
+        {/if}
+      </p>
+    {/if}
     {#if presentation.actualTakeHomeMonthly == null}
       <dl class="pc-taxes">
         <div>

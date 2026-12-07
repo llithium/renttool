@@ -3,7 +3,12 @@ import { cityIdentity } from '$lib/cityIdentity';
 
 export interface RentLookupAdapters {
   /** Resolve a city's rent data, with cancellation owned by the coordinator. */
-  lookupRent: (lat: number, lng: number, signal?: AbortSignal) => Promise<LookupResult>;
+  lookupRent: (
+    lat: number,
+    lng: number,
+    signal?: AbortSignal,
+    place?: { city: string; state: string }
+  ) => Promise<LookupResult>;
   /** Resolve coordinates for an exact city/state identity. */
   coordinatesForPlace: (
     city: string,
@@ -37,6 +42,12 @@ interface SharedRentLookup {
   readonly controller: AbortController;
   promise: Promise<LookupResult>;
   readonly consumers: Set<symbol>;
+}
+
+/** Split a canonical "City, ST" name for the place-profile lookup. */
+function placeOf(name: string): { city: string; state: string } | undefined {
+  const match = /^(.+),\s*([A-Za-z]{2})$/.exec(name.trim());
+  return match ? { city: match[1].trim(), state: match[2].toUpperCase() } : undefined;
 }
 
 function unavailableLookup(): LookupResult {
@@ -132,7 +143,9 @@ export function createRentLookupCoordinator(
 
       let request: Promise<LookupResult>;
       try {
-        request = Promise.resolve(adapters.lookupRent(target.lat, target.lng, controller.signal));
+        request = Promise.resolve(
+          adapters.lookupRent(target.lat, target.lng, controller.signal, placeOf(target.name))
+        );
       } catch {
         request = Promise.resolve(unavailableLookup());
       }

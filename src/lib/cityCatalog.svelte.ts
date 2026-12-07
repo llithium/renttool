@@ -1,8 +1,10 @@
-import { SEED_CITIES, STATE_TAX, cityOf, findSeedCity, stateOf } from '$lib/data/cities';
+import { SEED_CITIES, cityOf, findSeedCity, stateOf } from '$lib/data/cities';
+import { taxNote } from '$lib/budget';
 import { isValidCoordinates } from '$lib/geo';
 import { cityIdentity } from '$lib/cityIdentity';
 import { restorePopulation } from '$lib/population';
-import type { City, CitySnapshot, CitySuggestion } from '$lib/types';
+import type { City, CitySuggestion } from '$lib/types';
+import { restoreCitySnapshot, restoreLocalTax, restorePriceIndex } from '$lib/placeDetails';
 
 export type PlanSuggestion = CitySuggestion & {
   pop?: number | null;
@@ -12,43 +14,6 @@ type CityUpdated = (city: City) => void;
 
 function cloneSeed(): City[] {
   return SEED_CITIES.map((city) => ({ ...city }));
-}
-
-function restoreCitySnapshot(value: unknown): CitySnapshot | null {
-  if (!value || typeof value !== 'object') return null;
-  const snapshot = value as Partial<CitySnapshot>;
-  if (
-    typeof snapshot.population !== 'number' ||
-    !Number.isFinite(snapshot.population) ||
-    snapshot.population <= 0 ||
-    typeof snapshot.householdIncome !== 'number' ||
-    !Number.isFinite(snapshot.householdIncome) ||
-    snapshot.householdIncome <= 0 ||
-    (snapshot.commuteMinutes != null &&
-      (typeof snapshot.commuteMinutes !== 'number' ||
-        !Number.isFinite(snapshot.commuteMinutes) ||
-        snapshot.commuteMinutes < 0 ||
-        snapshot.commuteMinutes > 300)) ||
-    (snapshot.renterShare != null &&
-      (typeof snapshot.renterShare !== 'number' ||
-        !Number.isFinite(snapshot.renterShare) ||
-        snapshot.renterShare < 0 ||
-        snapshot.renterShare > 100)) ||
-    (snapshot.rentalVacancy != null &&
-      (typeof snapshot.rentalVacancy !== 'number' ||
-        !Number.isFinite(snapshot.rentalVacancy) ||
-        snapshot.rentalVacancy < 0 ||
-        snapshot.rentalVacancy > 100))
-  ) {
-    return null;
-  }
-  return {
-    population: snapshot.population,
-    householdIncome: snapshot.householdIncome,
-    commuteMinutes: snapshot.commuteMinutes ?? null,
-    renterShare: snapshot.renterShare ?? null,
-    rentalVacancy: snapshot.rentalVacancy ?? null
-  };
 }
 
 export function offListSuggestion(name: string, lat: number, lng: number): PlanSuggestion | null {
@@ -75,7 +40,7 @@ export function restoreCity(value: unknown): City | null {
     typeof city.city !== 'string' ||
     typeof city.state !== 'string' ||
     !/^[A-Z]{2}$/.test(city.state) ||
-    !['apartment-list', 'hud-fmr', 'none'].includes(city.source ?? '') ||
+    !['apartment-list', 'census-acs', 'hud-fmr', 'none'].includes(city.source ?? '') ||
     city.name.trim() !== `${city.city}, ${city.state}` ||
     city.city.trim().length === 0
   ) {
@@ -88,15 +53,20 @@ export function restoreCity(value: unknown): City | null {
   if ((city.lat != null || city.lng != null) && !isValidCoordinates(city.lat, city.lng))
     return null;
   const source = city.source as City['source'];
-  const metric = ['estimated-median', 'fair-market-rent', 'unknown'].includes(city.rentMetric ?? '')
+  const metric = ['estimated-median', 'census-adjusted', 'fair-market-rent', 'unknown'].includes(
+    city.rentMetric ?? ''
+  )
     ? (city.rentMetric as City['rentMetric'])
     : source === 'apartment-list'
       ? 'estimated-median'
-      : source === 'hud-fmr'
-        ? 'fair-market-rent'
-        : 'unknown';
+      : source === 'census-acs'
+        ? 'census-adjusted'
+        : source === 'hud-fmr'
+          ? 'fair-market-rent'
+          : 'unknown';
   if (
     (source === 'apartment-list' && metric !== 'estimated-median') ||
+    (source === 'census-acs' && metric !== 'census-adjusted') ||
     (source === 'hud-fmr' && metric !== 'fair-market-rent') ||
     (source === 'none' && (metric !== 'unknown' || city.r1 != null || city.r2 != null))
   )
@@ -105,6 +75,8 @@ export function restoreCity(value: unknown): City | null {
   if (canonical)
     return { ...canonical, lat: canonical.lat ?? city.lat, lng: canonical.lng ?? city.lng };
   const population = restorePopulation(city.pop);
+  const localTax = restoreLocalTax(city.localTax);
+  const priceIndex = restorePriceIndex(city.priceIndex);
   return {
     name: city.name,
     city: city.city,
@@ -112,7 +84,13 @@ export function restoreCity(value: unknown): City | null {
     r1: city.r1 ?? null,
     r2: city.r2 ?? null,
     yoy: city.yoy ?? null,
-    tax: typeof city.tax === 'string' ? city.tax.slice(0, 200) : STATE_TAX[city.state] || 'varies',
+    tax: taxNote(city.state, localTax),
+    ...(localTax !== undefined ? { localTax } : {}),
+    priceIndex,
+    priceArea:
+      priceIndex != null && typeof city.priceArea === 'string'
+        ? city.priceArea.slice(0, 120)
+        : null,
     pop: population,
     populationSource: ['acs', 'apartment-list', 'simplemaps'].includes(city.populationSource ?? '')
       ? (city.populationSource as City['populationSource'])
@@ -210,7 +188,7 @@ export class CityCatalog {
       r1: null,
       r2: null,
       yoy: null,
-      tax: STATE_TAX[suggestion.state] || 'varies',
+      tax: taxNote(suggestion.state),
       pop: suggestion.pop != null && suggestion.pop > 0 ? suggestion.pop : null,
       populationSource: suggestion.pop != null && suggestion.pop > 0 ? 'simplemaps' : null,
       citySnapshot: null,

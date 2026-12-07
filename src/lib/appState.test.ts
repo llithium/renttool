@@ -555,7 +555,10 @@ describe('RentPlanWorkspace', () => {
       'ZZ',
       expect.any(AbortSignal)
     );
-    expect(dependency.lookupRent).toHaveBeenCalledWith(40.7, -74, expect.any(AbortSignal));
+    expect(dependency.lookupRent).toHaveBeenCalledWith(40.7, -74, expect.any(AbortSignal), {
+      city: 'Off-list',
+      state: 'ZZ'
+    });
   });
 
   it('aborts superseded coordinate work and ignores a late adapter completion', async () => {
