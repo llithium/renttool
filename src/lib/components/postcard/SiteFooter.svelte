@@ -18,8 +18,8 @@
       >U.S. Census Bureau {ACS_DATA_META.label}</a
     >. Places and populations:
     <a href="https://simplemaps.com/data/us-cities" target="_blank" rel="noopener">SimpleMaps</a>
-    (CC BY 4.0). City summaries from Wikipedia. Taxes are 2026 estimates for a single filer with the standard
-    deduction and aren't tax advice.
+    (CC BY 4.0). City summaries from Wikipedia. Taxes are estimates for a single filer with the standard
+    deduction (2027 federal brackets, 2026 state rates) and aren't tax advice.
     {@render children?.()}
   </p>
   <p class="pc-foot-links">
