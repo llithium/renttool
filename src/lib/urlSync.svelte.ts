@@ -65,6 +65,18 @@ export function createUrlSync(plan: UrlSyncPlan, registerEffect?: EffectRegistra
     ) {
       return;
     }
+    {
+      const w = window as unknown as { __pcMapLog?: unknown[] };
+      (w.__pcMapLog ??= []).push([
+        Math.round(performance.now()),
+        document.visibilityState,
+        'urlsync write',
+        params,
+        lastWritten,
+        cityChanged,
+        String(new Error().stack).slice(0, 600)
+      ]);
+    }
     lastWritten = params;
     lastCity = plan.selectedName;
     lastComparisonKey = comparisonKey();
@@ -121,6 +133,10 @@ export function createUrlSync(plan: UrlSyncPlan, registerEffect?: EffectRegistra
       }
       lastComparisonKey = comparisonKey();
       const shouldCanonicalize = lastWritten !== location.search.replace(/^\?/, '');
+      {
+        const w = window as unknown as { __pcMapLog?: unknown[] };
+        (w.__pcMapLog ??= []).push([Math.round(performance.now()), document.visibilityState, 'urlsync start', lastWritten, plan.buildSearch(salaryForUrl), plan.looking, plan.pendingComparisonNames.length]);
+      }
       hydrated = true;
       onStateApplied();
       if (shouldCanonicalize) {
