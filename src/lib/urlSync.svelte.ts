@@ -1,4 +1,4 @@
-import { pushState, replaceState } from '$app/navigation';
+import { afterNavigate, pushState, replaceState } from '$app/navigation';
 import { canonicalizeRentPlanSearch, restoreRentPlan } from '$lib/planRepresentation';
 export interface UrlSyncPlan {
   readonly salary: number | null;
@@ -15,6 +15,7 @@ export interface UrlSyncPlan {
 }
 
 type EffectRegistrar = (callback: () => void) => void;
+type RouterReadyRegistrar = (onReady: () => void) => void;
 
 /**
  * Two-way sync between the shared app state and the address bar, so any view is
@@ -26,11 +27,22 @@ type EffectRegistrar = (callback: () => void) => void;
  * replaceState calls.
  *
  * Call this once at component init — production callers omit the optional
- * registrar so this registers an `$effect` inside the component's effect context.
- * The registrar is a deterministic test seam for the URL-sync contract.
+ * registrars so this registers an `$effect` inside the component's effect context
+ * and waits for SvelteKit's router with `afterNavigate`. The registrars are a
+ * deterministic test seam for the URL-sync contract; a test that passes only an
+ * effect registrar gets a router that is already running.
  */
-export function createUrlSync(plan: UrlSyncPlan, registerEffect?: EffectRegistrar) {
+export function createUrlSync(
+  plan: UrlSyncPlan,
+  registerEffect?: EffectRegistrar,
+  registerRouterReady?: RouterReadyRegistrar
+) {
   let hydrated = $state(false);
+  // SvelteKit's pushState/replaceState throw until its client router has
+  // started, and on a fresh page load our effects run before that. A throw
+  // there aborts Svelte's update, so nothing on the page (the map included)
+  // reacts again. Hold address-bar writes until the router reports in.
+  let routerReady = $state(registerEffect != null && registerRouterReady == null);
   let salaryForUrl = $state<number | null>(null);
   let salaryWritePending = $state(false);
   let salaryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -58,6 +70,7 @@ export function createUrlSync(plan: UrlSyncPlan, registerEffect?: EffectRegistra
     // the intermediate placeholder state would write a partial plan back.
     if (
       !hydrated ||
+      !routerReady ||
       (salaryWritePending && !cityChanged && !comparisonsChanged) ||
       params === lastWritten ||
       plan.looking ||
@@ -77,6 +90,11 @@ export function createUrlSync(plan: UrlSyncPlan, registerEffect?: EffectRegistra
 
   if (registerEffect) registerEffect(synchronize);
   else $effect(synchronize);
+  const markRouterReady = () => {
+    routerReady = true;
+  };
+  if (registerRouterReady) registerRouterReady(markRouterReady);
+  else if (!registerEffect) afterNavigate(markRouterReady);
 
   return {
     get hydrated() {

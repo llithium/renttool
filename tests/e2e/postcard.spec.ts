@@ -363,6 +363,29 @@ test('canonicalizes a shared address once the router is ready', async ({ page })
   expect(routerErrors).toEqual([]);
 });
 
+test('centres the map on a city opened fresh from a link with its coordinates', async ({
+  page
+}) => {
+  // The commute page links bundled cities with lat/lng. Opening one in a new tab
+  // rewrites the address on a fresh load, which used to throw before the router
+  // started and leave the map zoomed out on the whole country.
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await page.goto(`${SLC_URL}&lat=40.7608&lng=-111.891`);
+  await hydrated(page);
+  await expect(page).toHaveURL(/\/city\?salary=58000&city=Salt[^&]*$/);
+  const map = page.getByTestId('rent-map');
+  const pin = map.locator('.pc-pin[data-selected="true"]');
+  await expect(async () => {
+    const [mapBox, pinBox] = await Promise.all([map.boundingBox(), pin.boundingBox()]);
+    expect(mapBox && pinBox).toBeTruthy();
+    const centre = { x: mapBox!.x + mapBox!.width / 2, y: mapBox!.y + mapBox!.height / 2 };
+    expect(Math.abs(pinBox!.x + pinBox!.width / 2 - centre.x)).toBeLessThan(40);
+    expect(Math.abs(pinBox!.y + pinBox!.height / 2 - centre.y)).toBeLessThan(40);
+  }).toPass();
+  expect(pageErrors).toEqual([]);
+});
+
 test('gives map pins names a screen reader can use', async ({ page }) => {
   await page.goto(SLC_URL);
   await hydrated(page);
