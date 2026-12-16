@@ -4,7 +4,7 @@ import { RentPlanWorkspace, type ComparisonResult } from '$lib/appState.svelte';
 import { MAX_COMPARISON_ENTRIES, type ComparisonEntry } from '$lib/compare/comparisonSet.svelte';
 import type { Budget, City, CitySuggestion, NearbyPlace } from '$lib/types';
 import { computeSpendingRoom, rentCeiling, type PlanningOptions } from '$lib/planning';
-import { MAX_SAVED_JOBS, sameJobLocation, type SavedJob } from '$lib/jobs';
+import { MAX_SAVED_JOBS, sameJobLocation, type SavedJob, type SavedJobInput } from '$lib/jobs';
 import { cityIdentity } from '$lib/cityIdentity';
 
 /**
@@ -190,13 +190,13 @@ export class RentPlanPresentation {
     return this.workspace.jobs.find((job) => sameJobLocation(job, place)) ?? null;
   }
 
-  saveJob(input: Omit<SavedJob, 'id'>): SavedJob | null {
+  saveJob(input: SavedJobInput): SavedJob | null {
     return this.workspace.saveJob(input);
   }
 
   updateJob(
     id: string,
-    patch: Partial<Pick<SavedJob, 'salary' | 'maximum' | 'rushHour' | 'place'>>
+    patch: Partial<Pick<SavedJob, 'salary' | 'maximum' | 'rushHour' | 'place' | 'name'>>
   ): SavedJob | null {
     return this.workspace.updateJob(id, patch);
   }

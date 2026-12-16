@@ -213,8 +213,15 @@ test('saves a job and compares the towns picked for it', async ({ page }) => {
   await expect(rack.getByTestId('rack-drive')).toHaveText('18 min drive');
   await expect(page.getByTestId('job-table')).toContainText('Murray, 18 min');
 
+  // A job can be renamed; the name rides in the link.
+  await rack.getByRole('button', { name: 'Rename the Salt Lake City job' }).click();
+  await rack.getByLabel('Job name').fill('Convention center offer');
+  await rack.getByLabel('Job name').press('Enter');
+  await expect(rack.getByRole('heading', { name: 'Convention center offer' })).toBeVisible();
+  await expect(page).toHaveURL(/Convention\+center\+offer/);
+
   // The job's salary is every picked town's salary.
-  await rack.getByLabel('Salary for the Salt Lake City job').fill('70000');
+  await rack.getByLabel('Salary for the Convention center offer').fill('70000');
   await expect(page).toHaveURL(/%22salary%22%3A70000/);
   await expect(rack.getByTestId('rack-card')).toContainText('$70,000');
 
@@ -230,7 +237,10 @@ test('saves a job and compares the towns picked for it', async ({ page }) => {
   );
 
   // Removing the job keeps Murray as an ordinary city.
-  await page.getByRole('button', { name: 'Remove the Salt Lake City job' }).click();
+  await expect(
+    page.getByTestId('job-rack').getByRole('heading', { name: 'Convention center offer' })
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Remove the Convention center offer' }).click();
   await expect(page.getByTestId('job-rack')).toHaveCount(0);
   await expect(page.getByTestId('rack-card')).toContainText('Murray');
   await expect(page).not.toHaveURL(/saved-job/);

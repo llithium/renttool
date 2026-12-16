@@ -8,6 +8,8 @@ import { normalizeSalary } from './salary';
 export interface SavedJob {
   /** Stable id derived from the job's location, so the same address is one job. */
   readonly id: string;
+  /** Your own name for the job, such as "Acme offer". */
+  readonly name: string | null;
   /** The job address as found by the address search. */
   readonly label: string;
   /** The town the job is in, "Denver, CO", when the search knew it. */
@@ -21,6 +23,9 @@ export interface SavedJob {
   readonly salary: number;
 }
 
+/** What saving a job takes: everything but the id, and the name is optional. */
+export type SavedJobInput = Omit<SavedJob, 'id' | 'name'> & { name?: string | null };
+
 export const MAX_SAVED_JOBS = 3;
 export const JOBS_STORAGE_KEY = 'rentToolJobs.v1';
 /** Repeated link parameter carrying one saved job each. */
@@ -30,6 +35,18 @@ export const COMPARISON_JOB_PARAM = 'compare-job';
 
 const ID_PATTERN = /^[a-z0-9]{1,12}$/;
 const PLACE_PATTERN = /^[^,]{1,80},\s*[A-Z]{2}$/;
+export const MAX_JOB_NAME_LENGTH = 60;
+
+/** A job name as typed: one trimmed line, or null for no name. */
+export function normalizeJobName(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const name = [...value]
+    .map((character) => (/\p{Cc}/u.test(character) ? ' ' : character))
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return name ? name.slice(0, MAX_JOB_NAME_LENGTH).trim() : null;
+}
 
 /** The id for a job at this location: the same address always gets the same id. */
 export function jobIdFor(lat: number, lng: number): string {
@@ -73,6 +90,7 @@ export function normalizeSavedJob(value: unknown): SavedJob | null {
       : jobIdFor(location.lat, location.lng);
   return {
     id,
+    name: normalizeJobName(record.name),
     label,
     place,
     lat: roundCoordinate(location.lat),
@@ -95,8 +113,11 @@ export function normalizeSavedJobs(values: readonly unknown[]): SavedJob[] {
   return jobs;
 }
 
-/** "Denver job", from the town the job is in, or the start of its address. */
-export function jobTitle(job: Pick<SavedJob, 'label' | 'place'>): string {
+/** The job's own name, else "Denver job" from its town, else the start of its address. */
+export function jobTitle(
+  job: Pick<SavedJob, 'label' | 'place'> & { name?: string | null }
+): string {
+  if (job.name) return job.name;
   if (job.place) return `${job.place.replace(/,\s*[A-Z]{2}$/, '')} job`;
   return job.label.split(',')[0].trim() || 'Your job';
 }
@@ -105,6 +126,7 @@ export function jobTitle(job: Pick<SavedJob, 'label' | 'place'>): string {
 export function encodeSavedJob(job: SavedJob): string {
   return JSON.stringify({
     id: job.id,
+    ...(job.name ? { name: job.name } : {}),
     label: job.label,
     ...(job.place ? { place: job.place } : {}),
     lat: job.lat,

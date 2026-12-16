@@ -23,6 +23,7 @@
   import { markerPresentation } from '$lib/map/markers';
   import { jobTitle, MAX_SAVED_JOBS, type SavedJob } from '$lib/jobs';
   import TopBar from './TopBar.svelte';
+  import JobName from './JobName.svelte';
   import SalaryField from './SalaryField.svelte';
   import HousingToggle from './HousingToggle.svelte';
   import CommuteMap, { type CommuteMapTown } from './CommuteMap.svelte';
@@ -497,10 +498,21 @@
       {#if job}
         <div class="pc-cm-save" data-testid="save-job">
           {#if savedJob}
-            <p>
-              <strong>Saved as {jobTitle(savedJob)}.</strong> Towns you compare from here go under it,
-              and changes to the salary or drive limit update it.
-            </p>
+            <div class="pc-cm-saved">
+              <div class="pc-cm-saved-name">
+                <span>Saved as</span>
+                <JobName
+                  job={savedJob}
+                  onrename={(name) => {
+                    if (savedJob) presentation.updateJob(savedJob.id, { name });
+                  }}
+                />
+              </div>
+              <p>
+                Towns you compare from here go under it, and changes to the salary or drive limit
+                update it.
+              </p>
+            </div>
             <a class="pc-btn" href={presentation.buildHref('/compare')}>See it in Compare</a>
           {:else}
             <p>
@@ -846,6 +858,16 @@
     padding: 1rem 1.125rem;
     border-radius: 8px;
     background: var(--pink-soft);
+  }
+  .pc-cm-saved {
+    flex: 1 1 16rem;
+  }
+  .pc-cm-saved-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 0.375rem;
+    font-size: 0.9375rem;
   }
   .pc-cm-save p {
     flex: 1 1 16rem;

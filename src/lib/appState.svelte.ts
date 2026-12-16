@@ -42,7 +42,8 @@ import {
   jobIdFor,
   normalizeSavedJob,
   normalizeSavedJobs,
-  type SavedJob
+  type SavedJob,
+  type SavedJobInput
 } from '$lib/jobs';
 
 const LAST_KEY = LEGACY_PLAN_STORAGE_KEY;
@@ -240,11 +241,14 @@ export class RentPlanWorkspace {
    * Save a job, or update the saved job at the same address. Returns null when
    * the job is invalid or MAX_SAVED_JOBS are already saved.
    */
-  saveJob(input: Omit<SavedJob, 'id'>): SavedJob | null {
+  saveJob(input: SavedJobInput): SavedJob | null {
     this.restoreJobs();
-    const job = normalizeSavedJob({ ...input, id: jobIdFor(input.lat, input.lng) });
+    const id = jobIdFor(input.lat, input.lng);
+    const index = this.jobsValue.findIndex((existing) => existing.id === id);
+    // Saving the same address again keeps the name you gave it.
+    const name = input.name !== undefined ? input.name : (this.jobsValue[index]?.name ?? null);
+    const job = normalizeSavedJob({ ...input, name, id });
     if (!job) return null;
-    const index = this.jobsValue.findIndex((existing) => existing.id === job.id);
     if (index < 0 && this.jobsValue.length >= MAX_SAVED_JOBS) return null;
     const next = [...this.jobsValue];
     if (index < 0) next.push(job);
@@ -258,13 +262,14 @@ export class RentPlanWorkspace {
   /** Change a saved job's salary, drive limit, traffic setting or town. */
   updateJob(
     id: string,
-    patch: Partial<Pick<SavedJob, 'salary' | 'maximum' | 'rushHour' | 'place'>>
+    patch: Partial<Pick<SavedJob, 'salary' | 'maximum' | 'rushHour' | 'place' | 'name'>>
   ): SavedJob | null {
     const current = this.jobById(id);
     if (!current) return null;
     const job = normalizeSavedJob({ ...current, ...patch });
     if (!job) return null;
     if (
+      job.name === current.name &&
       job.salary === current.salary &&
       job.maximum === current.maximum &&
       job.rushHour === current.rushHour &&

@@ -5,10 +5,11 @@ import {
   encodeSavedJob,
   jobIdFor,
   jobTitle,
+  normalizeJobName,
   normalizeSavedJob,
   parseSavedJob,
   writeJobSearch,
-  type SavedJob
+  type SavedJobInput
 } from './jobs';
 import {
   restoreRentPlan,
@@ -20,7 +21,7 @@ import { readJobArea, summarizeJobArea } from './jobArea.svelte';
 import { normalizePlanningOptions } from './planning';
 import type { City, LookupResult } from './types';
 
-const denverJob: Omit<SavedJob, 'id'> = {
+const denverJob: SavedJobInput = {
   label: '1801 California Street, Denver, Colorado, 80202',
   place: 'Denver, CO',
   lat: 39.74792,
@@ -68,13 +69,17 @@ describe('saved jobs', () => {
     );
   });
 
-  it('names a job after its town, or the start of its address', () => {
+  it('uses your name for a job, else its town, else the start of its address', () => {
+    expect(jobTitle({ ...denverJob, name: 'Acme offer' })).toBe('Acme offer');
+    expect(normalizeJobName('  Acme\n  offer ')).toBe('Acme offer');
+    expect(normalizeJobName('   ')).toBeNull();
+    expect(normalizeJobName('x'.repeat(80))).toHaveLength(60);
     expect(jobTitle(denverJob)).toBe('Denver job');
     expect(jobTitle({ ...denverJob, place: null })).toBe('1801 California Street');
   });
 
   it('round-trips a job through its link value and reopens its commute search', () => {
-    const job = normalizeSavedJob({ ...denverJob, rushHour: false })!;
+    const job = normalizeSavedJob({ ...denverJob, rushHour: false, name: 'Acme offer' })!;
     expect(parseSavedJob(encodeSavedJob(job))).toEqual(job);
     expect(parseSavedJob('{nope')).toBeNull();
 
@@ -144,8 +149,12 @@ describe('saved jobs', () => {
       ['Boise, ID', 90_000, undefined]
     ]);
 
-    // Saving the same address again updates it in place.
-    expect(plan.saveJob({ ...denverJob, salary: 60_000 })?.id).toBe(job.id);
+    plan.updateJob(job.id, { name: 'Acme offer' });
+    // Saving the same address again updates it in place and keeps its name.
+    expect(plan.saveJob({ ...denverJob, salary: 60_000 })).toMatchObject({
+      id: job.id,
+      name: 'Acme offer'
+    });
     expect(plan.jobs).toHaveLength(1);
     expect(plan.compareEntries[0].salary).toBe(60_000);
 

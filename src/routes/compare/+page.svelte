@@ -24,6 +24,7 @@
   import JobCard from '$lib/components/postcard/JobCard.svelte';
   import JobDriveChart from '$lib/components/postcard/JobDriveChart.svelte';
   import JobTable from '$lib/components/postcard/JobTable.svelte';
+  import JobName from '$lib/components/postcard/JobName.svelte';
   import { JobAreas, readJobArea, summarizeJobArea, townInArea } from '$lib/jobArea.svelte';
   import { jobTitle, writeJobSearch, type SavedJob } from '$lib/jobs';
   import type { ComparisonEntry as ViewEntry } from '$lib/compare/decision';
@@ -295,7 +296,12 @@
       {#each jobViews as group (group.job.id)}
         <section class="pc-cmp-job" aria-labelledby={`job-${group.job.id}`} data-testid="job-rack">
           <p class="pc-cmp-job-kicker">Job {group.index + 1}</p>
-          <h2 id={`job-${group.job.id}`} class="pc-h2">{jobTitle(group.job)}</h2>
+          <JobName
+            job={group.job}
+            heading
+            id={`job-${group.job.id}`}
+            onrename={(name) => plan.updateJob(group.job.id, { name })}
+          />
           <div class="pc-cmp-rack">
             <JobCard
               job={group.job}
