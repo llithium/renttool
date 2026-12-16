@@ -7,6 +7,14 @@ import { normalizeSalary } from '$lib/salary';
 import { cityIdentity } from '$lib/cityIdentity';
 import type { RentSource } from '$lib/types';
 import {
+  COMPARISON_JOB_PARAM,
+  SAVED_JOB_PARAM,
+  encodeSavedJob,
+  normalizeSavedJobs,
+  parseSavedJob,
+  type SavedJob
+} from '$lib/jobs';
+import {
   normalizePlanningOptions,
   normalizeMonthlyAmount,
   type PlanningOptions
@@ -26,12 +34,14 @@ export interface PlanComparisonInput {
   readonly salary?: number | null;
   readonly actualTakeHomeMonthly?: number;
   readonly monthlyExpenses?: number;
+  readonly jobId?: string;
 }
 
 export interface RentPlanRepresentationInput {
   readonly salary?: number | null;
   readonly selected?: PlanCityInput | null;
   readonly comparisons?: readonly PlanComparisonInput[];
+  readonly jobs?: readonly SavedJob[];
   readonly options?: PlanningOptions;
   readonly actualTakeHomeMonthly?: number | null;
 }
@@ -48,6 +58,7 @@ export interface RestoredComparisonEntry {
   readonly salary: number;
   readonly actualTakeHomeMonthly?: number;
   readonly monthlyExpenses?: number;
+  readonly jobId?: string;
 }
 
 export interface RestoredRentPlan {
@@ -56,6 +67,8 @@ export interface RestoredRentPlan {
   readonly comparisons: readonly RestoredComparisonEntry[];
   /** True when the URL contains comparison state, even if every value is invalid. */
   readonly hasComparisonState: boolean;
+  /** Saved jobs carried in the link. */
+  readonly jobs: readonly SavedJob[];
   readonly options?: PlanningOptions;
   readonly actualTakeHomeMonthly?: number;
 }
@@ -110,9 +123,11 @@ function appendCity(search: URLSearchParams, city: NormalizedCity, parameter: st
 /** Append the canonical repeated comparison parameters to an existing query. */
 export function appendComparisonParameters(
   search: URLSearchParams,
-  inputs: readonly PlanComparisonInput[]
+  inputs: readonly PlanComparisonInput[],
+  jobs: readonly SavedJob[] = []
 ): void {
   const seen = new Set<string>();
+  const jobIds = new Set(jobs.map((job) => job.id));
   let count = 0;
   for (const input of inputs) {
     if (count >= MAX_COMPARISON_ENTRIES) break;
@@ -122,8 +137,12 @@ export function appendComparisonParameters(
     if (seen.has(key)) continue;
     seen.add(key);
     appendCity(search, city, city.kind === 'bundled' ? 'compare' : 'compare-offlist');
+    const jobId = input.jobId && jobIds.has(input.jobId) ? input.jobId : null;
     const salary = normalizeSalary(input.salary);
-    if (salary != null) {
+    // A town under a job takes the job's salary, so the link only names the job.
+    if (jobId) {
+      search.append(COMPARISON_JOB_PARAM, JSON.stringify({ name: city.name, job: jobId }));
+    } else if (salary != null) {
       search.append(COMPARISON_SALARY_PARAM, comparisonSalaryLink(city.name, salary));
     }
     const actual = normalizeMonthlyAmount(input.actualTakeHomeMonthly);
@@ -153,7 +172,9 @@ export function serializeRentPlan(input: RentPlanRepresentationInput): string {
     }
   }
 
-  appendComparisonParameters(search, input.comparisons ?? []);
+  const jobs = normalizeSavedJobs(input.jobs ?? []);
+  for (const job of jobs) search.append(SAVED_JOB_PARAM, encodeSavedJob(job));
+  appendComparisonParameters(search, input.comparisons ?? [], jobs);
   const options = normalizePlanningOptions(input.options);
   if (options.housing !== '1br') search.set('housing', options.housing);
   if (options.monthlyExpenses > 0) search.set('expenses', String(options.monthlyExpenses));
@@ -258,6 +279,25 @@ function comparisonSalaries(search: URLSearchParams): {
 /** Restore and validate the canonical or issue #9-compatible URL representation. */
 export function restoreRentPlan(search: URLSearchParams): RestoredRentPlan {
   const salaries = comparisonSalaries(search);
+  const jobs = normalizeSavedJobs(
+    search
+      .getAll(SAVED_JOB_PARAM)
+      .map(parseSavedJob)
+      .filter((job) => job != null)
+  );
+  const jobsById = new Map(jobs.map((job) => [job.id, job]));
+  const comparisonJobs = new Map<string, SavedJob>();
+  for (const raw of search.getAll(COMPARISON_JOB_PARAM)) {
+    try {
+      const value: unknown = JSON.parse(raw);
+      if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
+      const record = value as Record<string, unknown>;
+      const job = typeof record.job === 'string' ? jobsById.get(record.job) : undefined;
+      if (validName(record.name) && job) comparisonJobs.set(cityIdentity(record.name), job);
+    } catch {
+      /* Ignore malformed optional inputs. */
+    }
+  }
   const expenses = new Map<string, number>();
   for (const raw of search.getAll('compare-expenses')) {
     try {
@@ -303,16 +343,19 @@ export function restoreRentPlan(search: URLSearchParams): RestoredRentPlan {
     const identity = cityIdentity(city.name);
     if (seen.has(identity) || comparisons.length >= MAX_COMPARISON_ENTRIES) continue;
     seen.add(identity);
+    const job = comparisonJobs.get(identity);
     comparisons.push({
       city,
       salary:
+        job?.salary ??
         salaries.byName.get(identity) ??
         inlineSalary ??
         salaries.positional[entryIndex] ??
         parseSalary(search.get('salary')) ??
         DEFAULT_COMPARISON_SALARY,
       ...(expenses.has(identity) ? { monthlyExpenses: expenses.get(identity)! } : {}),
-      ...(takeHomes.has(identity) ? { actualTakeHomeMonthly: takeHomes.get(identity)! } : {})
+      ...(takeHomes.has(identity) ? { actualTakeHomeMonthly: takeHomes.get(identity)! } : {}),
+      ...(job ? { jobId: job.id } : {})
     });
     entryIndex += 1;
   }
@@ -322,7 +365,11 @@ export function restoreRentPlan(search: URLSearchParams): RestoredRentPlan {
     selected: parseSelected(search),
     comparisons,
     hasComparisonState:
-      search.has('compare') || search.has('compare-offlist') || search.has(COMPARISON_SALARY_PARAM),
+      search.has('compare') ||
+      search.has('compare-offlist') ||
+      search.has(COMPARISON_SALARY_PARAM) ||
+      search.has(SAVED_JOB_PARAM),
+    jobs,
     ...(search.has('housing') ||
     search.has('expenses') ||
     search.has('savings') ||
@@ -364,7 +411,8 @@ export function canonicalizeRentPlanSearch(search: URLSearchParams): string {
             city,
             salary: entry.salary,
             actualTakeHomeMonthly: entry.actualTakeHomeMonthly,
-            monthlyExpenses: entry.monthlyExpenses
+            monthlyExpenses: entry.monthlyExpenses,
+            jobId: entry.jobId
           }
         ]
       : [];
@@ -373,6 +421,7 @@ export function canonicalizeRentPlanSearch(search: URLSearchParams): string {
     salary: restored.salary,
     selected,
     comparisons,
+    jobs: restored.jobs,
     options: restored.options,
     actualTakeHomeMonthly: restored.actualTakeHomeMonthly
   });

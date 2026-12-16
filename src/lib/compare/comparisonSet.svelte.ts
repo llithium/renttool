@@ -5,7 +5,7 @@ import type { City } from '$lib/types';
 import { normalizeMonthlyAmount } from '$lib/planning';
 
 export const DEFAULT_COMPARISON_SALARY = 80_000;
-export const MAX_COMPARISON_ENTRIES = 5;
+export const MAX_COMPARISON_ENTRIES = 8;
 export const COMPARISON_STORAGE_KEY = 'rentToolComparison.v1';
 export const LEGACY_PLAN_STORAGE_KEY = 'rentToolLast.v3';
 export const LEGACY_PLAN_V2_STORAGE_KEY = 'rentToolLast.v2';
@@ -16,6 +16,8 @@ export interface ComparisonEntry {
   readonly salary: number;
   readonly actualTakeHomeMonthly?: number;
   readonly monthlyExpenses?: number;
+  /** The saved job this town was picked for; its salary is the job's. */
+  readonly jobId?: string;
 }
 
 export interface ComparisonStorage {
@@ -80,8 +82,13 @@ function cloneEntry(entry: ComparisonEntry): ComparisonEntry {
     city: { ...entry.city },
     salary: entry.salary,
     ...(actual != null ? { actualTakeHomeMonthly: actual } : {}),
-    ...(expenses != null ? { monthlyExpenses: expenses } : {})
+    ...(expenses != null ? { monthlyExpenses: expenses } : {}),
+    ...(validJobId(entry.jobId) ? { jobId: entry.jobId } : {})
   };
+}
+
+function validJobId(value: unknown): value is string {
+  return typeof value === 'string' && /^[a-z0-9]{1,12}$/.test(value);
 }
 
 function validEntry(value: unknown): value is {
@@ -90,6 +97,7 @@ function validEntry(value: unknown): value is {
   name?: unknown;
   actualTakeHomeMonthly?: unknown;
   monthlyExpenses?: unknown;
+  jobId?: unknown;
 } {
   return Boolean(value && typeof value === 'object' && 'salary' in value);
 }
@@ -163,7 +171,8 @@ function currentEntries(
         ...(actual != null ? { actualTakeHomeMonthly: actual } : {}),
         ...(normalizeMonthlyAmount(candidate.monthlyExpenses) != null
           ? { monthlyExpenses: Number(candidate.monthlyExpenses) }
-          : {})
+          : {}),
+        ...(validJobId(candidate.jobId) ? { jobId: candidate.jobId } : {})
       })
     );
     if (entries.length >= MAX_COMPARISON_ENTRIES) break;
@@ -255,7 +264,8 @@ export class ComparisonSet {
       salary,
       ...(next[index].monthlyExpenses != null
         ? { monthlyExpenses: next[index].monthlyExpenses }
-        : {})
+        : {}),
+      ...(next[index].jobId != null ? { jobId: next[index].jobId } : {})
     };
     this.entriesValue = next;
     this.persist();
@@ -275,7 +285,8 @@ export class ComparisonSet {
       city: entry.city,
       salary: entry.salary,
       ...(entry.monthlyExpenses != null ? { monthlyExpenses: entry.monthlyExpenses } : {}),
-      ...(actual != null ? { actualTakeHomeMonthly: actual } : {})
+      ...(actual != null ? { actualTakeHomeMonthly: actual } : {}),
+      ...(entry.jobId != null ? { jobId: entry.jobId } : {})
     };
     this.entriesValue = next;
     this.persist();
@@ -296,6 +307,61 @@ export class ComparisonSet {
     this.entriesValue = next;
     this.persist();
     return true;
+  }
+
+  /**
+   * File a compared town under a saved job (taking the job's salary), or take it
+   * out of any job with `null`, keeping its current salary.
+   */
+  assignJob(name: string, jobId: string | null, salary?: number): boolean {
+    const index = this.entriesValue.findIndex(
+      (entry) => cityIdentity(entry.city.name) === cityIdentity(name)
+    );
+    if (index < 0 || (jobId != null && !validJobId(jobId))) return false;
+    const committed = jobId == null ? null : normalizeSalary(salary);
+    const entry = { ...this.entriesValue[index] };
+    delete entry.jobId;
+    // An actual take-home figure belonged to the old salary.
+    if (committed != null && committed !== entry.salary) delete entry.actualTakeHomeMonthly;
+    const next = [...this.entriesValue];
+    next[index] = {
+      ...entry,
+      ...(committed != null ? { salary: committed } : {}),
+      ...(jobId != null ? { jobId } : {})
+    };
+    this.entriesValue = next;
+    this.persist();
+    return true;
+  }
+
+  /** Give every town under a job that job's new salary. */
+  setJobSalary(jobId: string, value: number): boolean {
+    const salary = normalizeSalary(value);
+    if (salary == null) return false;
+    let changed = false;
+    const next = this.entriesValue.map((entry) => {
+      if (entry.jobId !== jobId || entry.salary === salary) return entry;
+      changed = true;
+      const updated = { ...entry, salary };
+      delete updated.actualTakeHomeMonthly;
+      return updated;
+    });
+    if (!changed) return true;
+    this.entriesValue = next;
+    this.persist();
+    return true;
+  }
+
+  /** A removed job's towns stay in the comparison as ordinary cities. */
+  detachJob(jobId: string): void {
+    if (!this.entriesValue.some((entry) => entry.jobId === jobId)) return;
+    this.entriesValue = this.entriesValue.map((entry) => {
+      if (entry.jobId !== jobId) return entry;
+      const updated = { ...entry };
+      delete updated.jobId;
+      return updated;
+    });
+    this.persist();
   }
 
   /** Keep a complete entry current when the rent-plan resolver hydrates its city. */
@@ -403,7 +469,8 @@ export class ComparisonSet {
           ...(entry.monthlyExpenses != null ? { monthlyExpenses: entry.monthlyExpenses } : {}),
           ...(entry.actualTakeHomeMonthly != null
             ? { actualTakeHomeMonthly: entry.actualTakeHomeMonthly }
-            : {})
+            : {}),
+          ...(entry.jobId != null ? { jobId: entry.jobId } : {})
         }))
       });
       return this.storage.write(COMPARISON_STORAGE_KEY, value) !== false;

@@ -181,3 +181,57 @@ test('offers a retry when driving times are unavailable', async ({ page }) => {
   await expect(page.getByText('Driving times are unavailable right now.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
 });
+
+test('saves a job and compares the towns picked for it', async ({ page }) => {
+  const params = new URLSearchParams({
+    salary: '58000',
+    job: JOB.label,
+    jlat: String(JOB.lat),
+    jlng: String(JOB.lng),
+    drive: '30'
+  });
+  await page.goto(`/commute?${params}`);
+  await hydrated(page);
+  await expect(page.locator('.pc-cm-row')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Save this job' }).click();
+  await expect(page.getByTestId('save-job')).toContainText('Saved as Salt Lake City job');
+  await page.getByRole('button', { name: 'Add Murray, UT to Salt Lake City job' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Remove Murray, UT from comparison' })
+  ).toBeVisible();
+
+  await page.getByRole('link', { name: 'See it in Compare' }).click();
+  await expect(page).toHaveURL(/\/compare\?.*saved-job=/);
+  await hydrated(page);
+  await expect(
+    page.getByRole('heading', { level: 1, name: "One job, and where you'd live" })
+  ).toBeVisible();
+  const rack = page.getByTestId('job-rack');
+  await expect(rack.getByRole('heading', { name: 'Salt Lake City job' })).toBeVisible();
+  // At rush hour Draper's 26 minutes becomes 33, past the 30-minute limit.
+  await expect(rack.getByTestId('job-count')).toContainText('2 towns within 30 min');
+  await expect(rack.getByTestId('rack-drive')).toHaveText('18 min drive');
+  await expect(page.getByTestId('job-table')).toContainText('Murray, 18 min');
+
+  // The job's salary is every picked town's salary.
+  await rack.getByLabel('Salary for the Salt Lake City job').fill('70000');
+  await expect(page).toHaveURL(/%22salary%22%3A70000/);
+  await expect(rack.getByTestId('rack-card')).toContainText('$70,000');
+
+  // The link alone brings the job and its town back.
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await hydrated(page);
+  await expect(page.getByTestId('job-rack').getByTestId('rack-card')).toContainText('Murray');
+
+  const result = await new AxeBuilder({ page }).analyze();
+  expect(result.violations.filter((v) => ['serious', 'critical'].includes(v.impact ?? ''))).toEqual(
+    []
+  );
+
+  // Removing the job keeps Murray as an ordinary city.
+  await page.getByRole('button', { name: 'Remove the Salt Lake City job' }).click();
+  await expect(page.getByTestId('job-rack')).toHaveCount(0);
+  await expect(page.getByTestId('rack-card')).toContainText('Murray');
+  await expect(page).not.toHaveURL(/saved-job/);
+});

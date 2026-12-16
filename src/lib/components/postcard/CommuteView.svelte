@@ -21,6 +21,7 @@
   import { housingRent, rentCeiling } from '$lib/planning';
   import { housingWords, readRent } from '$lib/postcard';
   import { markerPresentation } from '$lib/map/markers';
+  import { jobTitle, MAX_SAVED_JOBS, type SavedJob } from '$lib/jobs';
   import TopBar from './TopBar.svelte';
   import SalaryField from './SalaryField.svelte';
   import HousingToggle from './HousingToggle.svelte';
@@ -82,6 +83,20 @@
   let searchController: AbortController | undefined;
 
   let housing = $derived(presentation.options.housing);
+  /** This search, when it's one of the saved jobs. */
+  let savedJob = $derived(presentation.jobAt(job));
+  /** The town the job is in: the one with the quickest drive. */
+  let jobPlace = $derived(
+    routed.length
+      ? routed.reduce((best, town) => (town.minutes < best.minutes ? town : best)).label
+      : null
+  );
+  let canSave = $derived(
+    job != null && presentation.salary != null && (savedJob != null || !presentation.jobsFull)
+  );
+  let title = $derived(
+    savedJob ? jobTitle(savedJob) : job ? jobTitle({ label: job.label, place: jobPlace }) : ''
+  );
   let words = $derived(housingWords(housing));
   let baseCeiling = $derived(
     presentation.salary == null
@@ -287,21 +302,54 @@
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
+  /** Save this search as a job, or bring the saved one up to date. */
+  function saveJob(): SavedJob | null {
+    if (!job || presentation.salary == null) return null;
+    const saved = presentation.saveJob({
+      label: job.label,
+      place: savedJob?.place ?? jobPlace,
+      lat: job.lat,
+      lng: job.lng,
+      maximum,
+      rushHour: rushHourOn,
+      salary: presentation.salary
+    });
+    if (saved && !savedJob) status = `Saved as ${jobTitle(saved)}. Towns you compare go under it.`;
+    else if (!saved)
+      status = `You've saved ${MAX_SAVED_JOBS} jobs. Remove one on the compare page to save this one.`;
+    return saved;
+  }
+
+  /** Whether a compared town is filed under this search's job. */
+  function inThisJob(name: string): boolean {
+    return savedJob != null && presentation.comparisonJob(name)?.id === savedJob.id;
+  }
+
   async function toggleComparison(town: CommuteTown) {
     const known = presentation.cityByName(town.label);
-    if (known && presentation.isComparing(known.name)) {
+    const compared = known != null && presentation.isComparing(known.name);
+    if (compared && (!canSave || inThisJob(known.name))) {
       presentation.removeComparison(known.name);
       status = `${known.name} removed from your comparison.`;
       return;
     }
     status = `Adding ${town.label}…`;
-    const result = await presentation.addComparison({
+    const suggestion = {
       label: town.label,
       city: town.city,
       state: town.state,
       lat: town.lat,
       lng: town.lng
-    });
+    };
+    // Comparing a town from a job's search files it under that job.
+    const target = canSave ? (savedJob ?? saveJob()) : null;
+    const result = target
+      ? await presentation.addComparisonToJob(suggestion, target.id)
+      : await presentation.addComparison(suggestion);
+    if (target && (result.status === 'added' || result.status === 'already-compared')) {
+      status = `${result.name} added to ${jobTitle(target)}.`;
+      return;
+    }
     status =
       result.status === 'full'
         ? `Your comparison is full. Remove a city before adding ${result.name ?? town.label}.`
@@ -445,6 +493,35 @@
           onchange={(value) => presentation.setOptions({ ...presentation.options, housing: value })}
         />
       </div>
+
+      {#if job}
+        <div class="pc-cm-save" data-testid="save-job">
+          {#if savedJob}
+            <p>
+              <strong>Saved as {jobTitle(savedJob)}.</strong> Towns you compare from here go under it,
+              and changes to the salary or drive limit update it.
+            </p>
+            <a class="pc-btn" href={presentation.buildHref('/compare')}>See it in Compare</a>
+          {:else}
+            <p>
+              {#if presentation.salary == null}
+                Add a salary to save this job.
+              {:else if presentation.jobsFull}
+                You've saved {MAX_SAVED_JOBS} jobs. Remove one on the compare page to save this one.
+              {:else}
+                Save the address, salary and drive limit, then compare the towns you pick under this
+                job.
+              {/if}
+            </p>
+            <button
+              type="button"
+              class="pc-btn pc-btn-dark"
+              disabled={!canSave}
+              onclick={() => saveJob()}>Save this job</button
+            >
+          {/if}
+        </div>
+      {/if}
     </div>
 
     <div class="pc-cm-front">
@@ -551,6 +628,7 @@
           {#each shown as row (row.town.label)}
             {@const pending = presentation.isComparisonPending(row.town.label)}
             {@const compared = presentation.isComparing(row.town.label)}
+            {@const removes = compared && (!canSave || inThisJob(row.town.label))}
             <li class="pc-cm-row" data-fit={row.reading.fit}>
               <div class="pc-cm-town">
                 <a href={townHref(row.town)} onclick={opener(row.town.label)}>{row.town.city}</a>
@@ -593,18 +671,24 @@
                   type="button"
                   class="pc-btn pc-btn-quiet"
                   disabled={pending || (!compared && presentation.comparisonFull)}
-                  aria-label={compared
+                  aria-label={removes
                     ? `Remove ${row.town.label} from comparison`
-                    : `Compare ${row.town.label}`}
+                    : canSave
+                      ? `Add ${row.town.label} to ${title}`
+                      : `Compare ${row.town.label}`}
                   onclick={() => toggleComparison(row.town)}
                 >
                   {pending
                     ? 'Adding…'
-                    : compared
+                    : removes
                       ? 'Remove'
-                      : presentation.comparisonFull
+                      : !compared && presentation.comparisonFull
                         ? 'Compare full'
-                        : 'Compare'}
+                        : canSave
+                          ? compared
+                            ? `Move to ${title}`
+                            : `Add to ${title}`
+                          : 'Compare'}
                 </button>
               </div>
             </li>
@@ -751,6 +835,23 @@
     gap: 0.75rem;
     margin: 0.625rem 0 0;
     font-size: 0.9375rem;
+  }
+  .pc-cm-save {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    margin-top: 1.5rem;
+    padding: 1rem 1.125rem;
+    border-radius: 8px;
+    background: var(--pink-soft);
+  }
+  .pc-cm-save p {
+    flex: 1 1 16rem;
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.45;
   }
   .pc-cm-clear {
     flex: none;
@@ -903,7 +1004,7 @@
   }
   .pc-cm-row {
     display: grid;
-    grid-template-columns: minmax(10rem, 1.1fr) minmax(9rem, 1fr) minmax(12rem, 1.4fr) auto;
+    grid-template-columns: minmax(10rem, 1.1fr) minmax(9rem, 1fr) minmax(12rem, 1.4fr) 12.5rem;
     gap: 1.5rem;
     align-items: center;
     padding: 1rem 1.25rem;

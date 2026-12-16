@@ -36,6 +36,14 @@ import {
 } from '$lib/planning';
 import { COMMUTE_STORAGE_KEY, normalizeCommuteSettings, type CommuteSettings } from '$lib/commute';
 import fmrMeta from '$lib/data/fmr-meta.json';
+import {
+  JOBS_STORAGE_KEY,
+  MAX_SAVED_JOBS,
+  jobIdFor,
+  normalizeSavedJob,
+  normalizeSavedJobs,
+  type SavedJob
+} from '$lib/jobs';
 
 const LAST_KEY = LEGACY_PLAN_STORAGE_KEY;
 const LEGACY_KEY = LEGACY_PLAN_V2_STORAGE_KEY;
@@ -93,6 +101,8 @@ const browserAdapters: RentPlanAdapters = {
  * coordinate the workflow themselves.
  */
 export class RentPlanWorkspace {
+  private jobsValue = $state<SavedJob[]>([]);
+  private jobsRestored = false;
   private commuteByCity = $state<Record<string, CommuteSettings>>({});
   private legacyCommute: CommuteSettings | null = null;
   private commuteRestored = false;
@@ -215,6 +225,105 @@ export class RentPlanWorkspace {
 
   get options(): PlanningOptions {
     return this.optionsValue;
+  }
+
+  /** Jobs saved from the commute search, in the order they were saved. */
+  get jobs(): readonly SavedJob[] {
+    return this.jobsValue;
+  }
+
+  jobById(id: string | null | undefined): SavedJob | null {
+    return (id && this.jobsValue.find((job) => job.id === id)) || null;
+  }
+
+  /**
+   * Save a job, or update the saved job at the same address. Returns null when
+   * the job is invalid or MAX_SAVED_JOBS are already saved.
+   */
+  saveJob(input: Omit<SavedJob, 'id'>): SavedJob | null {
+    this.restoreJobs();
+    const job = normalizeSavedJob({ ...input, id: jobIdFor(input.lat, input.lng) });
+    if (!job) return null;
+    const index = this.jobsValue.findIndex((existing) => existing.id === job.id);
+    if (index < 0 && this.jobsValue.length >= MAX_SAVED_JOBS) return null;
+    const next = [...this.jobsValue];
+    if (index < 0) next.push(job);
+    else next[index] = job;
+    this.jobsValue = next;
+    this.comparisonSet.setJobSalary(job.id, job.salary);
+    this.persistJobs();
+    return job;
+  }
+
+  /** Change a saved job's salary, drive limit, traffic setting or town. */
+  updateJob(
+    id: string,
+    patch: Partial<Pick<SavedJob, 'salary' | 'maximum' | 'rushHour' | 'place'>>
+  ): SavedJob | null {
+    const current = this.jobById(id);
+    if (!current) return null;
+    const job = normalizeSavedJob({ ...current, ...patch });
+    if (!job) return null;
+    if (
+      job.salary === current.salary &&
+      job.maximum === current.maximum &&
+      job.rushHour === current.rushHour &&
+      job.place === current.place
+    )
+      return current;
+    this.jobsValue = this.jobsValue.map((existing) => (existing.id === id ? job : existing));
+    this.comparisonSet.setJobSalary(id, job.salary);
+    this.persistJobs();
+    return job;
+  }
+
+  /** Forget a job. Its towns stay in the comparison as ordinary cities. */
+  removeJob(id: string): boolean {
+    if (!this.jobById(id)) return false;
+    this.jobsValue = this.jobsValue.filter((job) => job.id !== id);
+    this.comparisonSet.detachJob(id);
+    this.persistJobs();
+    return true;
+  }
+
+  /** Add a town to the comparison under a saved job, or move it there. */
+  async addComparisonToJob(input: PlanSuggestion, jobId: string): Promise<ComparisonResult> {
+    const result = await this.addComparison(input);
+    const job = this.jobById(jobId);
+    if (job && (result.status === 'added' || result.status === 'already-compared')) {
+      this.comparisonSet.assignJob(result.name, job.id, job.salary);
+    }
+    return result;
+  }
+
+  private persistJobs(): void {
+    try {
+      this.adapters.writeStorage(
+        JOBS_STORAGE_KEY,
+        JSON.stringify({ version: 1, jobs: this.jobsValue })
+      );
+    } catch {
+      // The link still carries the jobs.
+    }
+  }
+
+  private restoreJobs(): void {
+    if (this.jobsRestored) return;
+    this.jobsRestored = true;
+    try {
+      const raw = this.adapters.readStorage(JOBS_STORAGE_KEY);
+      const stored: unknown = raw ? JSON.parse(raw) : null;
+      if (stored && typeof stored === 'object' && 'jobs' in stored && Array.isArray(stored.jobs))
+        this.jobsValue = normalizeSavedJobs(stored.jobs);
+    } catch {
+      // Start without saved jobs.
+    }
+  }
+
+  private replaceJobs(jobs: readonly SavedJob[]): void {
+    this.jobsRestored = true;
+    this.jobsValue = normalizeSavedJobs(jobs);
+    this.persistJobs();
   }
 
   get actualTakeHomeMonthly(): number | null {
@@ -781,6 +890,7 @@ export class RentPlanWorkspace {
       salary,
       selected: this.selected,
       comparisons: this.compareEntries,
+      jobs: this.jobsValue,
       options: this.options,
       actualTakeHomeMonthly: salary === this.salary ? this.actualTakeHomeMonthly : null
     };
@@ -865,7 +975,8 @@ export class RentPlanWorkspace {
         city,
         salary: restored.salary,
         actualTakeHomeMonthly: restored.actualTakeHomeMonthly,
-        monthlyExpenses: restored.monthlyExpenses
+        monthlyExpenses: restored.monthlyExpenses,
+        ...(restored.jobId ? { jobId: restored.jobId } : {})
       });
       if (suggestion && city.source !== 'apartment-list' && city.r1 == null) {
         scheduleLookup(suggestion, false);
@@ -899,8 +1010,11 @@ export class RentPlanWorkspace {
   /** Seed state from URL query params. URL comparison state is authoritative. */
   hydrateFromSearch(search: URLSearchParams): boolean {
     this.restoreCommute();
+    this.restoreJobs();
     this.cancelAllResolutions();
     const representation = restoreRentPlan(search);
+    // Comparison links carry the saved jobs; other links leave them as they are.
+    if (representation.hasComparisonState) this.replaceJobs(representation.jobs);
     if (representation.salary != null) this.salaryValue = representation.salary;
     const scheduleLookup = (suggestion: PlanSuggestion, select: boolean) =>
       this.scheduleLookup(suggestion, select);
@@ -947,12 +1061,14 @@ export class RentPlanWorkspace {
       this.scheduleLookup(suggestion, select);
     this.applySelectedReference(representation.selected, scheduleLookup);
     this.restoreActualTakeHome(representation);
+    this.replaceJobs(representation.jobs);
     this.applyComparisonSearch(representation, scheduleLookup);
     this.persistImmediately();
   }
 
   restoreSession() {
     this.restoreCommute();
+    this.restoreJobs();
     try {
       const raw = this.adapters.readStorage(LAST_KEY) ?? this.adapters.readStorage(LEGACY_KEY);
       let restoredPlan: Record<string, unknown> | null = null;

@@ -4,6 +4,8 @@ import { RentPlanWorkspace, type ComparisonResult } from '$lib/appState.svelte';
 import { MAX_COMPARISON_ENTRIES, type ComparisonEntry } from '$lib/compare/comparisonSet.svelte';
 import type { Budget, City, CitySuggestion, NearbyPlace } from '$lib/types';
 import { computeSpendingRoom, rentCeiling, type PlanningOptions } from '$lib/planning';
+import { MAX_SAVED_JOBS, sameJobLocation, type SavedJob } from '$lib/jobs';
+import { cityIdentity } from '$lib/cityIdentity';
 
 /**
  * Presentation seam for the primary rent-planning flow.
@@ -168,6 +170,52 @@ export class RentPlanPresentation {
 
   removeComparison(name: string): boolean {
     return this.workspace.removeComparison(name);
+  }
+
+  get jobs(): readonly SavedJob[] {
+    return this.workspace.jobs;
+  }
+
+  get jobsFull(): boolean {
+    return this.workspace.jobs.length >= MAX_SAVED_JOBS;
+  }
+
+  jobById(id: string | null | undefined): SavedJob | null {
+    return this.workspace.jobById(id);
+  }
+
+  /** The saved job at this address, if any. */
+  jobAt(place: { lat: number; lng: number } | null | undefined): SavedJob | null {
+    if (!place) return null;
+    return this.workspace.jobs.find((job) => sameJobLocation(job, place)) ?? null;
+  }
+
+  saveJob(input: Omit<SavedJob, 'id'>): SavedJob | null {
+    return this.workspace.saveJob(input);
+  }
+
+  updateJob(
+    id: string,
+    patch: Partial<Pick<SavedJob, 'salary' | 'maximum' | 'rushHour' | 'place'>>
+  ): SavedJob | null {
+    return this.workspace.updateJob(id, patch);
+  }
+
+  removeJob(id: string): boolean {
+    return this.workspace.removeJob(id);
+  }
+
+  addComparisonToJob(input: CitySuggestion, jobId: string): Promise<ComparisonResult> {
+    return this.workspace.addComparisonToJob(input, jobId);
+  }
+
+  /** The saved job a compared town is filed under, if that job still exists. */
+  comparisonJob(name: string): SavedJob | null {
+    const key = cityIdentity(name);
+    const entry = this.workspace.compareEntries.find(
+      (item) => cityIdentity(item.city.name) === key
+    );
+    return this.workspace.jobById(entry?.jobId);
   }
 
   clearComparison(): void {
