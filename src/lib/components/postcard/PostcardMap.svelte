@@ -226,6 +226,10 @@
 
   onMount(() => {
     dbg('mount');
+    window.addEventListener('error', (e) => dbg('window error', String(e.message), String(e.error?.stack).slice(0, 400)));
+    window.addEventListener('unhandledrejection', (e) => dbg('rejection', String(e.reason), String(e.reason?.stack).slice(0, 400)));
+    let n = 0;
+    const iv = setInterval(() => { dbg('tick', ready); if (++n > 6) clearInterval(iv); }, 1000);
     document.addEventListener('visibilitychange', () => dbg('visibility'));
     const resizeObserver = new ResizeObserver(() => {
       dbg('resize');
@@ -279,8 +283,13 @@
   });
 
   $effect(() => {
+    dbg('eff ready', ready);
+  });
+
+  $effect(() => {
     void ready;
     void cities;
+    dbg('eff reconcile');
     reconcile();
   });
 
