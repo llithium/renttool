@@ -283,14 +283,24 @@ test('builds a postcard rack, ranks it, edits an offer, and removes a city', asy
   await expect(page.getByTestId('rack-card')).toHaveCount(1);
 });
 
-test('keeps a comparison to five cities', async ({ page }) => {
+test('keeps a comparison to eight cities', async ({ page }) => {
   const search = new URLSearchParams({ salary: '70000' });
-  for (const name of ['Boise, ID', 'Denver, CO', 'Raleigh, NC', 'Austin, TX', 'Tampa, FL'])
+  for (const name of [
+    'Boise, ID',
+    'Denver, CO',
+    'Raleigh, NC',
+    'Austin, TX',
+    'Tampa, FL',
+    'Chicago, IL',
+    'Portland, OR',
+    'Seattle, WA',
+    'Miami, FL'
+  ])
     search.append('compare', name);
   await page.goto(`/compare?${search}`);
   await hydrated(page);
-  await expect(page.getByTestId('rack-card')).toHaveCount(5);
-  await expect(page.getByText("That's five cities, the most a comparison holds.")).toBeVisible();
+  await expect(page.getByTestId('rack-card')).toHaveCount(8);
+  await expect(page.getByText("That's eight cities, the most a comparison holds.")).toBeVisible();
 });
 
 test('restores the city and salary after a reload', async ({ page }) => {

@@ -11,6 +11,7 @@
     type CommuteSettings
   } from '$lib/commute';
   import CommuteView from '$lib/components/postcard/CommuteView.svelte';
+  import { sameJobLocation } from '$lib/jobs';
 
   const LAST_JOB_KEY = 'rent-tool-commute-search-v1';
 
@@ -36,12 +37,26 @@
 
   const salary = createSalaryField((value) => {
     plan.setSalary(value);
+    // On a saved job's search, the salary is that job's.
+    const saved = plan.jobAt(settings.destination);
+    if (saved && value != null) plan.updateJob(saved.id, { salary: value });
     clearTimeout(salaryTimer);
     salaryTimer = setTimeout(writeUrl, 350);
   });
 
   function change(next: CommuteSettings) {
+    const previous = settings.destination;
     settings = normalizeCommuteSettings(next);
+    const saved = plan.jobAt(settings.destination);
+    if (saved && (!previous || !sameJobLocation(saved, previous))) {
+      // Opening a saved job's address brings back its salary and drive settings.
+      settings = { ...settings, maximum: saved.maximum };
+      rushHourOn = saved.rushHour;
+      plan.setSalary(saved.salary);
+      salary.reseed(saved.salary);
+    } else if (saved) {
+      plan.updateJob(saved.id, { maximum: settings.maximum });
+    }
     try {
       localStorage.setItem(LAST_JOB_KEY, JSON.stringify(settings));
     } catch {
@@ -100,6 +115,8 @@
     {rushHourOn}
     ontraffic={(on) => {
       rushHourOn = on;
+      const saved = plan.jobAt(settings.destination);
+      if (saved) plan.updateJob(saved.id, { rushHour: on });
       writeUrl();
     }}
   />

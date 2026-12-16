@@ -1,4 +1,10 @@
-import { MAX_SALARY, formatSalaryInput, parseSalaryInput, sanitizeSalaryInput } from '$lib/salary';
+import {
+  MAX_SALARY,
+  formatSalaryInput,
+  parseSalaryInput,
+  sanitizeSalaryInput,
+  showSalaryDraft
+} from '$lib/salary';
 import type { ComparisonEntry } from './comparisonSet.svelte';
 
 /**
@@ -21,12 +27,12 @@ export function createCompareSalaries(
     },
 
     oninput(name: string, event: Event) {
-      const digits = sanitizeSalaryInput((event.target as HTMLInputElement).value);
+      const field = event.target as HTMLInputElement;
+      const digits = sanitizeSalaryInput(field.value);
       const parsed = parseSalaryInput(digits);
-      text = {
-        ...text,
-        [name]: digits ? Number.parseInt(digits, 10).toLocaleString() : ''
-      };
+      const draft = digits ? Number.parseInt(digits, 10).toLocaleString() : '';
+      text = { ...text, [name]: draft };
+      showSalaryDraft(field, draft);
       const error =
         !digits || parsed == null || parsed <= 0
           ? 'Enter a salary.'

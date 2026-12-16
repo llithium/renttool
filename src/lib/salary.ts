@@ -29,3 +29,21 @@ export function formatSalaryInput(value: string): string {
   const parsed = parseSalaryInput(value);
   return parsed == null ? '' : parsed.toLocaleString();
 }
+
+/**
+ * Put the cleaned-up salary text back into the field, so stray letters or
+ * leading zeros never show and the field always matches what was read.
+ * The caret stays after the same digit it followed.
+ */
+export function showSalaryDraft(input: HTMLInputElement, text: string): void {
+  if (input.value === text) return;
+  const caret = input.selectionStart ?? input.value.length;
+  const digitsBefore = sanitizeSalaryInput(input.value.slice(0, caret)).replace(/^0+/, '').length;
+  const atEnd = caret >= input.value.length;
+  input.value = text;
+  let position = atEnd ? text.length : 0;
+  for (let seen = 0; position < text.length && seen < digitsBefore; position += 1) {
+    if (/\d/.test(text[position])) seen += 1;
+  }
+  if (input.ownerDocument?.activeElement === input) input.setSelectionRange(position, position);
+}

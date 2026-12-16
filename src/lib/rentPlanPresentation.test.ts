@@ -126,7 +126,7 @@ describe('RentPlanPresentation', () => {
     const added = plan.addComparison('Tampa, FL');
 
     expect(added).toMatchObject({ status: 'added', name: 'Tampa, FL' });
-    expect(plan.comparisonLimit).toBe(5);
+    expect(plan.comparisonLimit).toBe(8);
     expect(plan.comparisonFull).toBe(false);
     expect(plan.comparisonNames).toEqual(['Tampa, FL']);
     expect(plan.comparisonCities.map((city) => city.name)).toEqual(['Tampa, FL']);
@@ -144,7 +144,16 @@ describe('RentPlanPresentation', () => {
     expect(plan.removeComparison('Tampa, FL')).toBe(true);
     expect(plan.comparisonNames).toEqual([]);
 
-    for (const city of ['New York, NY', 'Austin, TX', 'Boston, MA', 'Miami, FL', 'Seattle, WA']) {
+    for (const city of [
+      'New York, NY',
+      'Austin, TX',
+      'Boston, MA',
+      'Miami, FL',
+      'Seattle, WA',
+      'Denver, CO',
+      'Chicago, IL',
+      'Portland, OR'
+    ]) {
       expect(plan.addComparison(city)).toMatchObject({ status: 'added', name: city });
     }
     expect(plan.comparisonFull).toBe(true);

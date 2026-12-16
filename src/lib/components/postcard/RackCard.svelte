@@ -16,6 +16,8 @@
     salaries,
     housing,
     leadLabel = null,
+    drive = null,
+    jobTitle = null,
     hasCosts,
     href,
     onremove,
@@ -27,6 +29,10 @@
     salaries: CompareSalaries;
     housing: HousingChoice;
     leadLabel?: string | null;
+    /** Drive to the job this town was picked for, e.g. "24 min drive". */
+    drive?: string | null;
+    /** The job whose salary this town uses; its salary is edited on the job's card. */
+    jobTitle?: string | null;
     hasCosts: boolean;
     href: string;
     onremove: () => void;
@@ -51,30 +57,46 @@
   data-testid="rack-card"
 >
   <CityFront place={city} variant="mini" heading="h2">
-    {#snippet badge()}{#if leadLabel}<span class="pc-rack-badge">{leadLabel}</span>{/if}{/snippet}
+    {#snippet badge()}<span class="pc-rack-badges"
+        >{#if leadLabel}<span class="pc-rack-badge">{leadLabel}</span>{/if}{#if drive}<span
+            class="pc-rack-drive"
+            data-testid="rack-drive">{drive}</span
+          >{/if}</span
+      >{/snippet}
   </CityFront>
   <div class="pc-rack-back">
-    <label class="pc-rack-offer" for={`${id}-salary`}>
-      <span>Offer</span>
-      <span class="pc-rack-offer-input"
-        >$<input
-          id={`${id}-salary`}
-          type="text"
-          inputmode="numeric"
-          autocomplete="off"
-          aria-label={`Salary offer in ${city.name}`}
-          aria-invalid={error ? 'true' : undefined}
-          aria-describedby={error ? `${id}-salary-error` : undefined}
-          value={salaries.displayed(city.name, entry.salary)}
-          oninput={(event) => salaries.oninput(city.name, event)}
-          onblur={() => salaries.commit(city.name)}
-          onkeydown={(event) => {
-            if (event.key === 'Enter') event.currentTarget.blur();
-          }}
-        /></span
-      >
-    </label>
-    {#if error}<p id={`${id}-salary-error`} class="pc-rack-error" role="status">{error}</p>{/if}
+    {#if jobTitle}
+      <p class="pc-rack-offer">
+        <span title={`Set on the ${jobTitle} card`}>Job salary</span>
+        <span class="pc-rack-offer-input">{money(entry.salary)}</span>
+      </p>
+    {:else}
+      <label class="pc-rack-offer" for={`${id}-salary`}>
+        <span>Offer</span>
+        <span class="pc-rack-offer-input"
+          >$<span
+            class="pc-rack-offer-fit"
+            data-value={salaries.displayed(city.name, entry.salary) || '0'}
+            ><input
+              id={`${id}-salary`}
+              type="text"
+              inputmode="numeric"
+              autocomplete="off"
+              aria-label={`Salary offer in ${city.name}`}
+              aria-invalid={error ? 'true' : undefined}
+              aria-describedby={error ? `${id}-salary-error` : undefined}
+              value={salaries.displayed(city.name, entry.salary)}
+              oninput={(event) => salaries.oninput(city.name, event)}
+              onblur={() => salaries.commit(city.name)}
+              onkeydown={(event) => {
+                if (event.key === 'Enter') event.currentTarget.blur();
+              }}
+            /></span
+          ></span
+        >
+      </label>
+      {#if error}<p id={`${id}-salary-error`} class="pc-rack-error" role="status">{error}</p>{/if}
+    {/if}
     <Stamp
       size={124}
       fit={reading.fit}
@@ -139,6 +161,20 @@
     font-size: 0.8125rem;
     font-weight: 600;
   }
+  .pc-rack-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+  }
+  .pc-rack-drive {
+    display: inline-block;
+    padding: 0.375rem 0.625rem;
+    border-radius: 999px;
+    background: #fff;
+    color: var(--navy);
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
   .pc-rack-back {
     display: flex;
     flex: 1;
@@ -172,15 +208,32 @@
     font-size: 1rem;
     font-weight: 700;
   }
+  /* The input sits on a hidden copy of its own value, so it is as wide as
+     the number in every browser and the $ stays right beside it. */
+  .pc-rack-offer-fit {
+    position: relative;
+    display: inline-block;
+  }
+  .pc-rack-offer-fit::after {
+    content: attr(data-value);
+    display: inline-block;
+    min-width: 1ch;
+    visibility: hidden;
+    white-space: pre;
+  }
+  .pc-rack-offer-fit::after,
   .pc-rack-offer input {
-    width: 5.75rem;
-    min-width: 3ch;
-    field-sizing: content;
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+  }
+  .pc-rack-offer input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    padding: 0;
     border: 0;
     background: transparent;
     color: var(--navy);
-    font: inherit;
-    font-variant-numeric: tabular-nums;
     text-align: right;
     outline: none;
   }

@@ -703,16 +703,16 @@ describe('RentPlanWorkspace', () => {
     const dependency = adapters(hudRent);
     const plan = new RentPlanWorkspace(dependency);
 
-    for (let index = 0; index < 5; index += 1) {
+    for (let index = 0; index < 8; index += 1) {
       const result = await plan.addComparison(suggestion(`City ${index}, ZZ`));
       expect(result.status).toBe('added');
     }
 
-    const result = await plan.addComparison(suggestion('City 5, ZZ'));
+    const result = await plan.addComparison(suggestion('City 8, ZZ'));
 
     expect(result.status).toBe('full');
-    expect(dependency.lookupRent).toHaveBeenCalledTimes(5);
-    expect(plan.compareNames).toHaveLength(5);
+    expect(dependency.lookupRent).toHaveBeenCalledTimes(8);
+    expect(plan.compareNames).toHaveLength(8);
   });
 
   it('keeps comparison salaries complete and independent from the rent plan', () => {
@@ -788,7 +788,7 @@ describe('RentPlanWorkspace', () => {
     expect(plan.salary).toBeNull();
   });
 
-  it('hydrates a known seed city and five deduplicated seed comparisons', () => {
+  it('hydrates a known seed city and eight deduplicated seed comparisons', () => {
     const plan = new RentPlanWorkspace(adapters(unavailableRent));
 
     const selected = plan.hydrateFromSearch(
@@ -801,7 +801,10 @@ describe('RentPlanWorkspace', () => {
         ['compare', 'Boston, MA'],
         ['compare', 'Miami, FL'],
         ['compare', 'New York, NY'],
-        ['compare', 'Seattle, WA']
+        ['compare', 'Seattle, WA'],
+        ['compare', 'Denver, CO'],
+        ['compare', 'Chicago, IL'],
+        ['compare', 'Portland, OR']
       ])
     );
 
@@ -813,7 +816,10 @@ describe('RentPlanWorkspace', () => {
       'Austin, TX',
       'Boston, MA',
       'Miami, FL',
-      'New York, NY'
+      'New York, NY',
+      'Seattle, WA',
+      'Denver, CO',
+      'Chicago, IL'
     ]);
   });
 
@@ -863,6 +869,9 @@ describe('RentPlanWorkspace', () => {
       ['compare', 'Austin, TX'],
       ['compare', 'Boston, MA'],
       ['compare', 'Miami, FL'],
+      ['compare', 'Seattle, WA'],
+      ['compare', 'Denver, CO'],
+      ['compare', 'Chicago, IL'],
       ['compare-offlist', valid('Overflow, ZZ', 41, -75)]
     ]);
 
@@ -872,7 +881,10 @@ describe('RentPlanWorkspace', () => {
       'Tampa, FL',
       'Austin, TX',
       'Boston, MA',
-      'Miami, FL'
+      'Miami, FL',
+      'Seattle, WA',
+      'Denver, CO',
+      'Chicago, IL'
     ]);
     expect(plan.cityByName('Off-list, ZZ')).toMatchObject({
       name: 'Off-list, ZZ',
@@ -889,7 +901,7 @@ describe('RentPlanWorkspace', () => {
       source: 'hud-fmr',
       r1: 1_250
     });
-    expect(plan.compareNames).toHaveLength(5);
+    expect(plan.compareNames).toHaveLength(8);
   });
 
   it('canonicalizes shared-link comparison aliases before creating entries', () => {

@@ -140,7 +140,8 @@ describe('rent-plan representation', () => {
           salary: 71_000
         }
       ],
-      hasComparisonState: true
+      hasComparisonState: true,
+      jobs: []
     });
   });
 
@@ -165,6 +166,9 @@ describe('rent-plan representation', () => {
       ['compare', 'Boston, MA'],
       ['compare', 'Miami, FL'],
       ['compare', 'Seattle, WA'],
+      ['compare', 'Denver, CO'],
+      ['compare', 'Chicago, IL'],
+      ['compare', 'Portland, OR'],
       ['compare-salary', '65000'],
       ['compare-salary', JSON.stringify({ name: 'Off-list, ZZ', salary: 76_000 })],
       ['compare-salary', '10000001']
@@ -181,9 +185,13 @@ describe('rent-plan representation', () => {
         },
         { city: { name: 'Austin, TX', kind: 'bundled' }, salary: 70_000 },
         { city: { name: 'Boston, MA', kind: 'bundled' }, salary: 70_000 },
-        { city: { name: 'Miami, FL', kind: 'bundled' }, salary: 70_000 }
+        { city: { name: 'Miami, FL', kind: 'bundled' }, salary: 70_000 },
+        { city: { name: 'Seattle, WA', kind: 'bundled' }, salary: 70_000 },
+        { city: { name: 'Denver, CO', kind: 'bundled' }, salary: 70_000 },
+        { city: { name: 'Chicago, IL', kind: 'bundled' }, salary: 70_000 }
       ],
-      hasComparisonState: true
+      hasComparisonState: true,
+      jobs: []
     });
   });
 
@@ -201,7 +209,10 @@ describe('rent-plan representation', () => {
           { city: { name: 'Austin, TX', source: 'apartment-list' }, salary: 64_000 },
           { city: { name: 'Boston, MA', source: 'apartment-list' }, salary: 65_000 },
           { city: { name: 'Miami, FL', source: 'apartment-list' }, salary: 66_000 },
-          { city: { name: 'Seattle, WA', source: 'apartment-list' }, salary: 67_000 }
+          { city: { name: 'Seattle, WA', source: 'apartment-list' }, salary: 67_000 },
+          { city: { name: 'Denver, CO', source: 'apartment-list' }, salary: 68_000 },
+          { city: { name: 'Chicago, IL', source: 'apartment-list' }, salary: 69_000 },
+          { city: { name: 'Portland, OR', source: 'apartment-list' }, salary: 70_000 }
         ]
       })
     );
@@ -210,7 +221,10 @@ describe('rent-plan representation', () => {
       'Tampa, FL',
       'Austin, TX',
       'Boston, MA',
-      'Miami, FL'
+      'Miami, FL',
+      'Seattle, WA',
+      'Denver, CO',
+      'Chicago, IL'
     ]);
     expect(search.getAll('compare-offlist').map((value) => JSON.parse(value))).toEqual([
       { name: 'Off-list, ZZ', lat: 40.1, lng: -73.9 }
@@ -220,6 +234,6 @@ describe('rent-plan representation', () => {
         .getAll('compare-salary')
         .map((value) => JSON.parse(value))
         .map((entry) => entry.salary)
-    ).toEqual([60_000, 63_000, 64_000, 65_000, 66_000]);
+    ).toEqual([60_000, 63_000, 64_000, 65_000, 66_000, 67_000, 68_000, 69_000]);
   });
 });

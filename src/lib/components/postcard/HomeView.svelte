@@ -26,6 +26,17 @@
   import Stamp from './Stamp.svelte';
   import MiniPostcard from './MiniPostcard.svelte';
   import SiteFooter from './SiteFooter.svelte';
+  import { jobTitle, writeJobSearch, type SavedJob } from '$lib/jobs';
+
+  function jobHref(job: SavedJob): string {
+    const search = new URLSearchParams();
+    writeJobSearch(search, job);
+    return `/commute?${search}`;
+  }
+
+  function pickedFor(job: SavedJob): number {
+    return presentation.comparisonEntries.filter((entry) => entry.jobId === job.id).length;
+  }
 
   let { presentation, salary }: { presentation: RentPlanPresentation; salary: SalaryFieldState } =
     $props();
@@ -156,7 +167,7 @@
     const result = presentation.addComparison(city.name);
     message =
       result.status === 'full'
-        ? 'Your comparison already has five cities.'
+        ? `Your comparison already has ${presentation.comparisonLimit} cities.`
         : `${city.name} added to your comparison.`;
   }
 </script>
@@ -285,6 +296,47 @@
       </div>
     </form>
   </article>
+
+  {#if presentation.jobs.length}
+    <section class="pc-section" aria-labelledby="jobs-heading" data-testid="home-jobs">
+      <div class="pc-home-head">
+        <div>
+          <h2 id="jobs-heading" class="pc-h2">Your jobs</h2>
+          <p class="pc-lede">
+            Jobs you saved from the commute search. Open one to pick more towns around it.
+          </p>
+        </div>
+        <a class="pc-btn" href={presentation.buildHref('/compare')}>Compare them</a>
+      </div>
+      <ul class="pc-home-jobs">
+        {#each presentation.jobs as job (job.id)}
+          {@const picked = pickedFor(job)}
+          <li>
+            <a href={jobHref(job)}>
+              <span class="pc-home-job-pin" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22"
+                  ><path
+                    d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z"
+                    fill="#fff"
+                    stroke="currentColor"
+                    stroke-width="2"
+                  /><rect x="9" y="7" width="6" height="5" rx="1" fill="currentColor" /></svg
+                >
+              </span>
+              <span>
+                <strong class="pc-display">{jobTitle(job)}</strong>
+                <span class="pc-home-job-meta"
+                  >{money(job.salary)} · {job.maximum} min drive · {picked
+                    ? `${picked} ${picked === 1 ? 'town' : 'towns'} picked`
+                    : 'no towns picked yet'}</span
+                >
+              </span>
+            </a>
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
 
   <section class="pc-section" aria-labelledby="gallery-heading">
     <div class="pc-home-head">
@@ -599,6 +651,52 @@
     margin: 1rem 0 0;
     color: var(--muted);
     font-size: 0.875rem;
+  }
+  .pc-home-jobs {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+    gap: 1rem;
+    margin: 1.25rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .pc-home-jobs a {
+    display: flex;
+    min-height: 4.5rem;
+    align-items: center;
+    gap: 0.875rem;
+    padding: 0.875rem 1.125rem 0.875rem 0.875rem;
+    border-radius: 8px;
+    background: var(--card);
+    box-shadow: 0 2px 0 #cbd3d9;
+    color: var(--navy);
+    text-decoration: none;
+  }
+  .pc-home-jobs a:hover {
+    box-shadow:
+      0 2px 0 #cbd3d9,
+      0 0 0 2px var(--navy);
+  }
+  .pc-home-job-pin {
+    display: inline-flex;
+    width: 3rem;
+    height: 3rem;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    background: var(--navy);
+    color: var(--navy);
+  }
+  .pc-home-jobs strong {
+    display: block;
+    font-size: 1.25rem;
+    font-weight: 800;
+    line-height: 1.1;
+  }
+  .pc-home-job-meta {
+    color: var(--muted);
+    font-size: 0.8125rem;
   }
   .pc-home-gallery {
     display: grid;

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { page } from '$app/state';
   import {
     analyzeComparison,
@@ -21,6 +21,14 @@
   import RackCard from '$lib/components/postcard/RackCard.svelte';
   import CostsSection from '$lib/components/postcard/CostsSection.svelte';
   import SiteFooter from '$lib/components/postcard/SiteFooter.svelte';
+  import JobCard from '$lib/components/postcard/JobCard.svelte';
+  import JobDriveChart from '$lib/components/postcard/JobDriveChart.svelte';
+  import JobTable from '$lib/components/postcard/JobTable.svelte';
+  import JobName from '$lib/components/postcard/JobName.svelte';
+  import { JobAreas, readJobArea, summarizeJobArea, townInArea } from '$lib/jobArea.svelte';
+  import { jobTitle, writeJobSearch, type SavedJob } from '$lib/jobs';
+  import type { ComparisonEntry as ViewEntry } from '$lib/compare/decision';
+  import type { ComparisonEntry } from '$lib/compare/comparisonSet.svelte';
 
   const salaries = createCompareSalaries((name, salary) => plan.setComparisonSalary(name, salary));
   const urlSync = createUrlSync(plan);
@@ -45,7 +53,48 @@
     plan.options.monthlyExpenses + plan.options.monthlySavings > 0 ||
       plan.comparisonEntries.some((entry) => (entry.monthlyExpenses ?? 0) > 0)
   );
-  const NUMBER_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five'];
+  const NUMBER_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'];
+
+  // Saved jobs: each leads a rack of the towns picked from its commute search.
+  const areas = new JobAreas(plan);
+  $effect(() => {
+    const jobs = plan.jobs;
+    untrack(() => areas.sync(jobs));
+  });
+  let rentWord = $derived(
+    housing === '1br' ? '1-bed' : housing === '2br' ? '2-bed' : 'shared rent'
+  );
+  let paired = $derived(
+    analysis.entries.flatMap((view, index) => {
+      const input = plan.comparisonEntries[index];
+      return input ? [{ view, input }] : [];
+    })
+  );
+  let jobViews = $derived(
+    plan.jobs.map((job, index) => {
+      const area = areas.get(job.id);
+      const towns = readJobArea(job, area.routed, area.rushHour, plan, plan.options);
+      const members = paired
+        .filter((pair) => pair.input.jobId === job.id)
+        .map((pair) => ({ ...pair, town: townInArea(towns, pair.view.city.name) }));
+      return { job, index, area, towns, summary: summarizeJobArea(towns), members };
+    })
+  );
+  let loose = $derived(
+    paired.filter((pair) => !pair.input.jobId || !plan.jobById(pair.input.jobId))
+  );
+
+  function jobSearchHref(job: SavedJob): string {
+    const search = new URLSearchParams();
+    writeJobSearch(search, job);
+    return `/commute?${search}`;
+  }
+
+  function removeJob(job: SavedJob) {
+    plan.removeJob(job.id);
+    salaries.sync(plan.comparisonEntries);
+    message = `${jobTitle(job)} removed. Its towns stay here as cities.`;
+  }
 
   let rows = $derived.by(() => {
     const max = Math.max(
@@ -129,7 +178,7 @@
       result.status === 'already-compared'
         ? `${result.name} is already here.`
         : result.status === 'full'
-          ? 'Five cities is the limit. Remove one to add another.'
+          ? `${NUMBER_WORDS[plan.comparisonLimit]} cities is the limit. Remove one to add another.`
           : result.status === 'not-found'
             ? `Couldn't add ${result.name}.`
             : result.rentAvailable
@@ -145,6 +194,7 @@
   }
 
   onMount(() => {
+    const stopAreas = () => areas.stop();
     const teardown = urlSync.start(page.url.searchParams, () =>
       salaries.sync(plan.comparisonEntries)
     );
@@ -152,7 +202,10 @@
       void plan.addComparison(plan.activeCity.name);
     salaries.sync(plan.comparisonEntries);
     hydrated = true;
-    return teardown;
+    return () => {
+      teardown();
+      stopAreas();
+    };
   });
 </script>
 
@@ -180,11 +233,21 @@
 
     <section class="pc-cmp-hero" aria-labelledby="compare-heading">
       <h1 id="compare-heading" class="pc-cmp-title pc-display">
-        {count >= 2 ? `${NUMBER_WORDS[count]} offers, side by side` : 'Compare offers'}
+        {plan.jobs.length
+          ? `${NUMBER_WORDS[plan.jobs.length]} ${plan.jobs.length === 1 ? 'job' : 'jobs'}, and where you'd live`
+          : count >= 2
+            ? `${NUMBER_WORDS[count]} offers, side by side`
+            : 'Compare offers'}
       </h1>
       <p class="pc-lede">
-        Each city keeps its own salary. The stamp shows how much of that salary's rent ceiling a
-        typical {housing === '1br'
+        {#if plan.jobs.length}
+          Each saved job leads its own rack, with the towns you picked from its commute search after
+          it. Those towns share the job's salary and show the drive on the front; other cities keep
+          their own salary.
+        {:else}
+          Each city keeps its own salary.
+        {/if} The stamp shows how much of that salary's rent ceiling a typical
+        {housing === '1br'
           ? 'one-bedroom'
           : housing === '2br'
             ? 'two-bedroom'
@@ -207,24 +270,83 @@
       {/if}
     </section>
 
-    {#if count}
-      <section class="pc-cmp-rack" aria-label="Cities in this comparison" id="comparison-offers">
-        {#each analysis.entries as view, index (view.city.name)}
-          {@const city = plan.comparisonEntries[index]?.city}
-          {#if city}
-            <RackCard
-              {city}
-              entry={view}
-              {salaries}
-              {housing}
-              {hasCosts}
-              leadLabel={leaders.has(view.city.name) ? criterionLabel(criterion, housing) : null}
-              href={hrefFor(view.city.name)}
-              onremove={() => remove(view.city.name)}
-              onexpenses={(value) => plan.setComparisonExpenses(view.city.name, value)}
-              ontakehome={(value) => plan.setComparisonActualTakeHome(view.city.name, value)}
+    {#snippet rackCard(
+      view: ViewEntry,
+      input: ComparisonEntry,
+      job: SavedJob | null,
+      drive: string | null
+    )}
+      <RackCard
+        city={input.city}
+        entry={view}
+        {salaries}
+        {housing}
+        {hasCosts}
+        {drive}
+        jobTitle={job ? jobTitle(job) : null}
+        leadLabel={leaders.has(view.city.name) ? criterionLabel(criterion, housing) : null}
+        href={hrefFor(view.city.name)}
+        onremove={() => remove(view.city.name)}
+        onexpenses={(value) => plan.setComparisonExpenses(view.city.name, value)}
+        ontakehome={(value) => plan.setComparisonActualTakeHome(view.city.name, value)}
+      />
+    {/snippet}
+
+    {#if plan.jobs.length}
+      {#each jobViews as group (group.job.id)}
+        <section class="pc-cmp-job" aria-labelledby={`job-${group.job.id}`} data-testid="job-rack">
+          <p class="pc-cmp-job-kicker">Job {group.index + 1}</p>
+          <JobName
+            job={group.job}
+            heading
+            id={`job-${group.job.id}`}
+            onrename={(name) => plan.updateJob(group.job.id, { name })}
+          />
+          <div class="pc-cmp-rack">
+            <JobCard
+              job={group.job}
+              area={group.area}
+              towns={group.towns}
+              summary={group.summary}
+              {rentWord}
+              searchHref={jobSearchHref(group.job)}
+              onsalary={(value) => {
+                plan.updateJob(group.job.id, { salary: value });
+              }}
+              onremove={() => removeJob(group.job)}
+              onretry={() => areas.retry(group.job)}
             />
-          {/if}
+            {#each group.members as member (member.view.city.name)}
+              {@render rackCard(
+                member.view,
+                member.input,
+                group.job,
+                member.town ? `${member.town.minutes} min drive` : null
+              )}
+            {/each}
+            {#if !group.members.length}
+              <a class="pc-cmp-pick" href={jobSearchHref(group.job)}>
+                <strong>Pick towns for this job</strong>
+                <span>Open its commute search and add the towns you'd live in.</span>
+              </a>
+            {/if}
+          </div>
+        </section>
+      {/each}
+      {#if loose.length}
+        <section class="pc-cmp-job" aria-labelledby="loose-heading">
+          <h2 id="loose-heading" class="pc-h2">Other cities</h2>
+          <div class="pc-cmp-rack">
+            {#each loose as pair (pair.view.city.name)}
+              {@render rackCard(pair.view, pair.input, null, null)}
+            {/each}
+          </div>
+        </section>
+      {/if}
+    {:else if count}
+      <section class="pc-cmp-rack" aria-label="Cities in this comparison" id="comparison-offers">
+        {#each paired as pair (pair.view.city.name)}
+          {@render rackCard(pair.view, pair.input, null, null)}
         {/each}
       </section>
     {:else if hydrated}
@@ -235,7 +357,9 @@
 
     <div class="pc-cmp-add">
       {#if plan.comparisonFull}
-        <p class="pc-lede">That's five cities, the most a comparison holds.</p>
+        <p class="pc-lede">
+          That's {NUMBER_WORDS[plan.comparisonLimit].toLowerCase()} cities, the most a comparison holds.
+        </p>
       {:else}
         <PlaceSearch
           variant="add"
@@ -255,6 +379,11 @@
       options={plan.options}
       onoptions={(options) => plan.setOptions(options)}
     />
+
+    {#if plan.jobs.length}
+      <JobDriveChart groups={jobViews} />
+      <JobTable groups={jobViews} {rentWord} options={plan.options} />
+    {/if}
 
     {#if count >= 2}
       <section class="pc-section" aria-labelledby="money-heading">
@@ -466,6 +595,36 @@
     grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
     gap: 1.25rem;
     margin-top: 1.5rem;
+  }
+  .pc-cmp-job {
+    margin-top: 3.5rem;
+  }
+  .pc-cmp-job .pc-cmp-rack {
+    margin-top: 1rem;
+  }
+  .pc-cmp-job-kicker {
+    margin: 0 0 0.25rem;
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+  .pc-cmp-pick {
+    display: flex;
+    min-height: 12rem;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 1.5rem;
+    border: 2px dashed #9aa6b2;
+    border-radius: 8px;
+    color: var(--navy);
+    text-decoration: none;
+  }
+  .pc-cmp-pick span {
+    color: var(--muted);
+    font-size: 0.9375rem;
+  }
+  .pc-cmp-pick:hover {
+    border-color: var(--navy);
   }
   .pc-cmp-add {
     margin-top: 1rem;
