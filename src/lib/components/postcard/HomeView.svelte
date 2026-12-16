@@ -224,6 +224,14 @@
               presentation.setOptions({ ...presentation.options, housing: value })}
           />
         </div>
+        <p class="pc-home-alt">
+          Know where the job is?
+          <a
+            href={presentation.salary != null
+              ? `/commute?salary=${presentation.salary}`
+              : '/commute'}>Search by commute instead</a
+          >
+        </p>
         <p class={openError ? 'pc-home-error' : 'sr-only'} role="status">{openError}</p>
       </div>
 
@@ -399,6 +407,18 @@
 </div>
 
 <style>
+  .pc-home-alt {
+    margin: 1rem 0 0;
+    color: var(--muted);
+    font-size: 0.9375rem;
+  }
+  .pc-home-alt a {
+    color: var(--navy);
+    font-weight: 600;
+    text-decoration-color: var(--pink);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
   .pc-home-error {
     margin: 0.75rem 0 0;
     color: var(--red);

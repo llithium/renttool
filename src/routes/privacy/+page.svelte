@@ -23,12 +23,15 @@
       a result. Renttool does not sell personal information.
     </p>
     <p>
-      Commute searches send your entered address to Photon through our server. Choosing a
-      destination sends its coordinates and city-center coordinates to the routing provider (FOSSGIS
-      by default), which may retain request logs. Your chosen destination and maximum drive time are
-      saved separately for each city in this browser so they carry between Plan and Compare. They
-      are excluded from shared links and the page address. Use Clear in the commute controls to
-      remove the saved destination, or clear browser storage to remove all commute settings.
+      Commute searches send your entered address to Photon through our server, and to the US Census
+      Geocoder when Photon can't find a street address. Choosing a destination sends its coordinates
+      and town-center coordinates to the routing provider (FOSSGIS by default), which may retain
+      request logs. Your chosen destination and maximum drive time are saved in this browser, for
+      each city and for Search by commute, so they carry between pages. On the city and compare
+      pages they stay out of shared links. On the Search by commute page they are part of the page
+      address so a search can be bookmarked, so anyone you send that link to sees the address. Use
+      Clear in the commute controls to remove a saved destination, or clear browser storage to
+      remove all commute settings.
     </p>
     <p>
       City pages may load a representative image from the checked-in image manifest. The browser

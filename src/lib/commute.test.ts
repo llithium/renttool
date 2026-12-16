@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { isLocation, matchesCommute, parseAddresses, parseDurations } from './commute';
+import {
+  commuteFromSearch,
+  commuteSearchRadius,
+  isLocation,
+  matchesCommute,
+  parseAddresses,
+  parseCommuteTown,
+  parseDurations,
+  writeCommuteSearch
+} from './commute';
 
 describe('commute filtering', () => {
   it('rounds up route times, preserves missing routes, and applies an inclusive limit', () => {
@@ -61,5 +70,60 @@ describe('commute filtering', () => {
         ]
       })
     ).toEqual([{ label: '233 S Wacker Dr, Chicago, Illinois', lat: 41.878, lng: -87.636 }]);
+  });
+});
+
+describe('commute town search', () => {
+  it('sizes the search radius to the drive limit, within sensible bounds', () => {
+    expect(commuteSearchRadius(5)).toBe(8);
+    expect(commuteSearchRadius(30)).toBe(26);
+    expect(commuteSearchRadius(60)).toBe(51);
+    expect(commuteSearchRadius(240)).toBe(80);
+  });
+  it('accepts well-formed towns and rejects anything else', () => {
+    const town = {
+      label: 'Golden, CO',
+      city: 'Golden',
+      state: 'CO',
+      lat: 39.75,
+      lng: -105.22,
+      miles: 12.4,
+      minutes: 24,
+      pop: 20000
+    };
+    expect(parseCommuteTown(town)).toEqual(town);
+    expect(parseCommuteTown({ ...town, pop: null })).toEqual({ ...town, pop: null });
+    expect(parseCommuteTown({ ...town, minutes: null })).toBeNull();
+    expect(parseCommuteTown({ ...town, state: 'Colorado' })).toBeNull();
+    expect(parseCommuteTown({ ...town, lat: 200 })).toBeNull();
+    expect(parseCommuteTown('Golden')).toBeNull();
+  });
+});
+
+describe('commute search links', () => {
+  it('round-trips the job and drive limit through link parameters', () => {
+    const search = new URLSearchParams('salary=58000');
+    writeCommuteSearch(search, {
+      destination: { lat: 39.753217123, lng: -104.99986361, label: '1701 Wynkoop St, Denver' },
+      maximum: 45
+    });
+    expect(search.toString()).toBe(
+      'salary=58000&job=1701+Wynkoop+St%2C+Denver&jlat=39.7532&jlng=-104.9999&drive=45'
+    );
+    expect(commuteFromSearch(search)).toEqual({
+      destination: { lat: 39.7532, lng: -104.9999, label: '1701 Wynkoop St, Denver' },
+      maximum: 45
+    });
+    writeCommuteSearch(search, { destination: null, maximum: 45 });
+    expect(search.toString()).toBe('salary=58000');
+  });
+  it('ignores links without usable coordinates and defaults odd limits', () => {
+    expect(commuteFromSearch(new URLSearchParams('job=Somewhere'))).toBeNull();
+    expect(commuteFromSearch(new URLSearchParams('jlat=&jlng=&job=x'))).toBeNull();
+    expect(commuteFromSearch(new URLSearchParams('jlat=200&jlng=10'))).toBeNull();
+    expect(commuteFromSearch(new URLSearchParams('jlat=40&jlng=-111&drive=7'))).toEqual({
+      destination: { lat: 40, lng: -111, label: 'Your job' },
+      maximum: 30
+    });
   });
 });
