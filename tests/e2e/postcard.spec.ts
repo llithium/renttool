@@ -79,7 +79,7 @@ test('server-renders a loading card, not the home page, before a saved city hydr
 }) => {
   const html = await (await request.get(`/city?salary=80000&city=Tampa%2C+FL`)).text();
   expect(html).toContain('Loading your rent plan');
-  expect(html).not.toContain('See the city');
+  expect(html).not.toContain('Know your rent.</h1>');
 });
 
 test('addresses the postcard on the home page and opens the city', async ({ page }) => {
@@ -94,7 +94,8 @@ test('addresses the postcard on the home page and opens the city', async ({ page
   const city = page.getByRole('combobox', { name: 'City', exact: true });
   await city.fill('Salt Lake');
   await expect(page.getByRole('option', { name: SLC, exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'See the city' }).click();
+  await expect(page.getByRole('button', { name: 'See the city' })).toHaveCount(0);
+  await city.press('Enter');
 
   await expect(page.getByRole('heading', { level: 1, name: 'Salt Lake City' })).toBeVisible();
   const rent = RENTS[SLC].r1;

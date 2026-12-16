@@ -214,6 +214,7 @@
           onselect={choose}
           pendingName={presentation.pendingName}
           {housing}
+          enterTakesFirst
           placeholder="Any US city or town"
         />
         <div class="pc-home-row">
@@ -222,10 +223,6 @@
             onchange={(value) =>
               presentation.setOptions({ ...presentation.options, housing: value })}
           />
-        </div>
-        <div class="pc-home-go">
-          <button type="submit" class="pc-btn pc-btn-dark pc-btn-lg">See the city</button>
-          <span>or browse what fits below</span>
         </div>
         <p class={openError ? 'pc-home-error' : 'sr-only'} role="status">{openError}</p>
       </div>
@@ -469,16 +466,6 @@
   }
   .pc-home-row {
     margin-top: 0.75rem;
-  }
-  .pc-home-go {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.625rem 0.875rem;
-    margin-top: auto;
-    padding-top: 1.5rem;
-    color: var(--muted);
-    font-size: 0.875rem;
   }
   .pc-home-rule {
     background: var(--navy);
