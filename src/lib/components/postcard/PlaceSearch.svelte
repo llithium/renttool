@@ -21,7 +21,8 @@
     variant = 'pill',
     id = 'city-input',
     label = 'City',
-    placeholder = 'City or city, state'
+    placeholder = 'City or city, state',
+    enterTakesFirst = false
   }: {
     onselect: (suggestion: CitySuggestion) => void;
     selectedName?: string | null;
@@ -31,6 +32,8 @@
     id?: string;
     label?: string;
     placeholder?: string;
+    /** Enter with nothing highlighted takes the first suggestion. */
+    enterTakesFirst?: boolean;
   } = $props();
 
   let input: HTMLInputElement;
@@ -115,6 +118,10 @@
     const result = discovery.handleKey(event.key);
     if (result.handled) event.preventDefault();
     finish(result.selection);
+    if (!result.handled && enterTakesFirst && event.key === 'Enter') {
+      event.preventDefault();
+      submit();
+    }
   }
 
   /** Take the highlighted (or first) suggestion, for a form's submit button. */
