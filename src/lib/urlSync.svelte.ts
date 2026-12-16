@@ -19,7 +19,7 @@ type RouterReadyRegistrar = (onReady: () => void) => void;
 
 /**
  * Two-way sync between the shared app state and the address bar, so any view is
- * a shareable deep link.
+ * a bookmarkable deep link.
  *
  * The salary contribution is debounced (city/compare changes are discrete and
  * write immediately) so dragging the slider or typing doesn't thrash the address

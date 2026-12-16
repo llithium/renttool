@@ -51,8 +51,8 @@ saved in this browser and retained across reloads, city changes, and Compare. Co
 each entry’s drive time and whether it meets the limit in its card and full breakdown;
 comparison entries remain visible even when they exceed the limit. Missing city coordinates
 use the bundled coordinate lookup. Routing times are recalculated on each visit.
-Clear removes the saved destination. Commute settings are excluded from shared links and the
-page address, including full-plan links.
+Clear removes the saved destination. Commute settings stay out of the page address on the
+city and compare pages.
 
 Address searches use Photon; one OSRM table request calculates all driving times through
 [FOSSGIS](https://routing.openstreetmap.de/about.html). Requests are explicit (no typeahead),
@@ -61,10 +61,8 @@ allows at most one request per second and no heavy usage. Before scaling to mult
 instances or higher traffic, configure `COMMUTE_OSRM_URL` for a dedicated OSRM driving server
 or add a shared quota gate; the local guard is not a deployment-wide rate limiter.
 
-Your plan syncs to the URL for restoration. **Share plan** defaults to **Share cities only**,
-which excludes all financial fields. **Share full plan** includes salaries, housing,
-personal costs, buffer, entered paychecks, and comparison expense overrides. Copying the
-address bar directly carries the full plan.
+Your plan syncs to the URL so a reload or a bookmark restores it, including salaries,
+housing, personal costs, buffer, entered paychecks, and comparison expense overrides.
 
 Rebuilt from the original single-file `reference/rent-city-artifact.html` into a deployable
 app with serverless endpoints for search and location lookups.

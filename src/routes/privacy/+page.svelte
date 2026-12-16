@@ -9,14 +9,11 @@
   <div class="mt-8 max-w-[68ch] space-y-6 text-body text-muted">
     <p>
       Renttool does not require an account. Your selected cities and salary plan are stored in your
-      browser and reflected in the page address so the plan can be restored or shared.
-    </p>
-    <p>
-      Share plan defaults to a cities-only link, excluding financial details. Share full plan
-      includes salary, take-home pay, expenses, savings, buffer, and city expense overrides. Copying
-      the page address directly also includes the financial details shown there. Apartment-check
-      inputs are temporary and are excluded from shared links. Discovery filters are saved for this
-      browser tab’s session.
+      browser and reflected in the page address so the plan can be restored or bookmarked. The page
+      address includes the financial details shown there, such as salary, take-home pay, expenses,
+      savings, buffer, and city expense overrides, so keep that in mind before sending it to anyone.
+      Apartment-check inputs are temporary and stay out of the page address. Discovery filters are
+      saved for this browser tab’s session.
     </p>
     <p>
       Requests for city and location data may include the city name or coordinates needed to return
@@ -28,9 +25,9 @@
       and town-center coordinates to the routing provider (FOSSGIS by default), which may retain
       request logs. Your chosen destination and maximum drive time are saved in this browser, for
       each city and for Search by commute, so they carry between pages. On the city and compare
-      pages they stay out of shared links. On the Search by commute page they are part of the page
-      address so a search can be bookmarked, so anyone you send that link to sees the address. Use
-      Clear in the commute controls to remove a saved destination, or clear browser storage to
+      pages they stay out of the page address. On the Search by commute page they are part of the
+      page address so a search can be bookmarked, so anyone you send that link to sees the address.
+      Use Clear in the commute controls to remove a saved destination, or clear browser storage to
       remove all commute settings.
     </p>
     <p>
