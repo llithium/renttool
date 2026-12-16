@@ -143,10 +143,14 @@ function setSearchForSalary(plan: FakePlan, salary: number | null, search: strin
 
 let cleanupHarness: (() => void) | undefined;
 
-function createHarness(plan: FakePlan, initialSearch: string) {
+function createHarness(
+  plan: FakePlan,
+  initialSearch: string,
+  registerRouterReady?: (onReady: () => void) => void
+) {
   const browser = installBrowserShim(initialSearch);
   const effect = createTestEffect();
-  const urlSync = createUrlSync(plan, effect.register);
+  const urlSync = createUrlSync(plan, effect.register, registerRouterReady);
   flushEffects = effect.flush;
   flushSync();
 
@@ -368,6 +372,32 @@ describe('createUrlSync', () => {
     expect(pushState).toHaveBeenCalledTimes(1);
     expect(pushState).toHaveBeenCalledWith(`?${ACTIVE_CITY_SEARCH}`, harness.browser.history.state);
     expect(replaceState).not.toHaveBeenCalled();
+  });
+
+  it('holds address-bar writes until the router has started', () => {
+    // A fresh load of a link with coordinates for a bundled city (as the commute
+    // page writes them) wants to rewrite the URL before SvelteKit's router is up.
+    let routerStarted = () => {};
+    const plan = createFakePlan();
+    const harness = createHarness(plan, INITIAL_SEARCH, (onReady) => {
+      routerStarted = onReady;
+    });
+    harness.start();
+
+    plan.currentSearch = UPDATED_SALARY_SEARCH;
+    flushSync();
+    expect(pushState).not.toHaveBeenCalled();
+    expect(replaceState).not.toHaveBeenCalled();
+
+    routerStarted();
+    flushSync();
+
+    expect(replaceState).toHaveBeenCalledTimes(1);
+    expect(replaceState).toHaveBeenCalledWith(
+      `?${UPDATED_SALARY_SEARCH}`,
+      harness.browser.history.state
+    );
+    expect(pushState).not.toHaveBeenCalled();
   });
 
   it('suppresses writes while a comparison entry is pending, then writes after it clears', () => {
