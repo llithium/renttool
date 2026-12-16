@@ -8,7 +8,8 @@
     COMMUTE_LIMITS,
     type CommuteDestination,
     type CommuteSettings,
-    type CommuteTown
+    type CommuteTown,
+    sortByBalance
   } from '$lib/commute';
   import {
     fetchCommuteTowns,
@@ -51,7 +52,7 @@
   } = $props();
 
   const PAGE = 12;
-  type Sort = 'drive' | 'rent' | 'left';
+  type Sort = 'drive' | 'rent' | 'balance';
 
   let job = $derived(settings.destination);
   let maximum = $derived(settings.maximum);
@@ -124,7 +125,6 @@
         rent,
         ceiling,
         reading,
-        left: rent != null && ceiling != null ? ceiling - rent : null,
         checking: pendingRents.includes(town.label)
       };
     })
@@ -132,14 +132,14 @@
   let sorted = $derived(
     sort === 'drive'
       ? rows
-      : [...rows].sort((a, b) => {
-          const av = sort === 'rent' ? a.rent : a.left == null ? null : -a.left;
-          const bv = sort === 'rent' ? b.rent : b.left == null ? null : -b.left;
-          if (av == null && bv == null) return a.town.minutes - b.town.minutes;
-          if (av == null) return 1;
-          if (bv == null) return -1;
-          return av - bv || a.town.minutes - b.town.minutes;
-        })
+      : sort === 'balance'
+        ? sortByBalance(rows.map((row) => ({ ...row, minutes: row.town.minutes })))
+        : [...rows].sort((a, b) => {
+            if (a.rent == null && b.rent == null) return a.town.minutes - b.town.minutes;
+            if (a.rent == null) return 1;
+            if (b.rent == null) return -1;
+            return a.rent - b.rent || a.town.minutes - b.town.minutes;
+          })
   );
   let shown = $derived(sorted.slice(0, limit));
   let tally = $derived.by(() => {
@@ -594,6 +594,9 @@
             {baseCeiling != null
               ? `The dark tick is your ceiling for ${words.short.toLowerCase()} rent.`
               : 'Add a salary to see what fits.'}
+            {sort === 'balance'
+              ? 'Best balance counts rent and drive time equally, each scaled from the best to the worst town here.'
+              : ''}
           </p>
         </div>
         {#if towns.length > 1}
@@ -604,11 +607,12 @@
             <button type="button" aria-pressed={sort === 'rent'} onclick={() => (sort = 'rent')}
               >Lowest rent</button
             >
-            {#if presentation.salary != null}
-              <button type="button" aria-pressed={sort === 'left'} onclick={() => (sort = 'left')}
-                >Most room</button
-              >
-            {/if}
+            <button
+              type="button"
+              aria-pressed={sort === 'balance'}
+              title="Rent and drive time count equally"
+              onclick={() => (sort = 'balance')}>Best balance</button
+            >
           </div>
         {/if}
       </div>

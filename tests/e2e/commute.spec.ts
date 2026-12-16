@@ -114,6 +114,23 @@ test('finds towns within a drive of a job and reads their rent against the offer
   // The search lives in the link, so it can be bookmarked.
   await expect(page).toHaveURL(/job=Salt\+Palace.*jlat=40\.7608.*jlng=-111\.891.*drive=30/);
 
+  // Best balance weighs rent and drive time together.
+  const sortGroup = page.getByRole('group', { name: 'Sort towns' });
+  await expect(sortGroup.getByRole('button')).toHaveText([
+    'Shortest drive',
+    'Lowest rent',
+    'Best balance'
+  ]);
+  await sortGroup.getByRole('button', { name: 'Best balance' }).click();
+  await expect(sortGroup.getByRole('button', { name: 'Best balance' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+  await expect(page.getByText('Best balance counts rent and drive time equally')).toBeVisible();
+  // Salt Lake City is both the cheapest and the closest, so it still leads.
+  await expect(rows.first()).toContainText('Salt Lake City');
+  await sortGroup.getByRole('button', { name: 'Shortest drive' }).click();
+
   await page.getByRole('button', { name: '15 min', exact: true }).click();
   await expect(
     page.getByRole('heading', { name: '2 towns within a 15-minute drive', exact: true })
