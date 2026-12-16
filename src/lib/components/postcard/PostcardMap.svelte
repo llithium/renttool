@@ -41,7 +41,29 @@
   type LocatedCity = City & { lat: number; lng: number };
   const hasCoordinates = (city: City): city is LocatedCity => city.lat != null && city.lng != null;
 
+  const dbg = (...a: unknown[]) => {
+    const w = window as unknown as { __pcMapLog?: unknown[] };
+    (w.__pcMapLog ??= []).push([
+      Math.round(performance.now()),
+      document.visibilityState,
+      el ? `${el.clientWidth}x${el.clientHeight}` : '-',
+      map ? `z${map.getZoom()}` : 'nomap',
+      ...a
+    ]);
+  };
+
   function recenter(force = false) {
+    dbg('recenter', force, selectedName, centeredName, !!destination, cities.length);
+    try {
+      recenterInner(force);
+    } catch (e) {
+      dbg('recenter threw', String(e));
+      throw e;
+    }
+    dbg('recenter done');
+  }
+
+  function recenterInner(force = false) {
     const city = selectedName ? cities.find((c) => c.name === selectedName) : null;
     if (!map || !city || !hasCoordinates(city) || (!force && centeredName === city.name)) {
       if (!city) centeredName = null;
@@ -203,7 +225,10 @@
   }
 
   onMount(() => {
+    dbg('mount');
+    document.addEventListener('visibilitychange', () => dbg('visibility'));
     const resizeObserver = new ResizeObserver(() => {
+      dbg('resize');
       if (el.clientWidth > 0 && el.clientHeight > 0) map?.invalidateSize({ animate: false });
     });
     resizeObserver.observe(el);
@@ -234,11 +259,14 @@
         group = L.layerGroup().addTo(map);
         map.on('moveend', checkMissingRents);
         map.on('zoomend', () => (labels = (map?.getZoom() ?? 0) >= LABEL_ZOOM));
+        map.on('viewreset zoomend moveend', (e) => dbg('ev', e.type));
+        dbg('ready');
         ready = true;
         reconcile();
         presentAll();
       })
-      .catch(() => {
+      .catch((e) => {
+        dbg('import failed', String(e));
         // The map is an enhancement; the rest of the postcard works without it.
         ready = false;
       });
