@@ -7,6 +7,7 @@ import {
   parseAddresses,
   parseCommuteTown,
   parseDurations,
+  sortByBalance,
   writeCommuteSearch
 } from './commute';
 
@@ -125,5 +126,46 @@ describe('commute search links', () => {
       destination: { lat: 40, lng: -111, label: 'Your job' },
       maximum: 30
     });
+  });
+});
+
+describe('best balance sort', () => {
+  it('weighs rent and drive time equally, scaled across the towns', () => {
+    const towns = [
+      { name: 'close but pricey', rent: 2000, minutes: 5 },
+      { name: 'cheap but far', rent: 1000, minutes: 45 },
+      { name: 'middle', rent: 1300, minutes: 15 },
+      { name: 'pricey and far', rent: 1900, minutes: 40 }
+    ];
+    expect(sortByBalance(towns).map((town) => town.name)).toEqual([
+      'middle',
+      'close but pricey',
+      'cheap but far',
+      'pricey and far'
+    ]);
+  });
+
+  it('differs from sorting by rent alone', () => {
+    const towns = [
+      { name: 'cheapest', rent: 1000, minutes: 60 },
+      { name: 'balanced', rent: 1050, minutes: 10 }
+    ];
+    expect(sortByBalance(towns)[0].name).toBe('balanced');
+  });
+
+  it('puts towns without rent last, quickest first, and breaks ties by drive', () => {
+    const towns = [
+      { name: 'no rent, far', rent: null, minutes: 40 },
+      { name: 'no rent, close', rent: null, minutes: 5 },
+      { name: 'a', rent: 1500, minutes: 30 },
+      { name: 'b', rent: 1000, minutes: 30 }
+    ];
+    expect(sortByBalance(towns).map((town) => town.name)).toEqual([
+      'b',
+      'a',
+      'no rent, close',
+      'no rent, far'
+    ]);
+    expect(sortByBalance([])).toEqual([]);
   });
 });

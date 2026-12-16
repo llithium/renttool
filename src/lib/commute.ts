@@ -129,6 +129,44 @@ export interface CommuteTown {
   pop: number | null;
 }
 
+/** A town's rent and drive time, as far as the best-balance sort needs them. */
+export interface BalanceCandidate {
+  rent: number | null;
+  minutes: number;
+}
+
+/**
+ * Orders towns by rent and drive time weighed equally. Each is scaled across
+ * the towns shown, from the cheapest rent (0) to the priciest (1) and from the
+ * shortest drive (0) to the longest (1), and the lowest total comes first.
+ * Towns without a rent estimate go last, quickest drive first; ties go to the
+ * shorter drive.
+ */
+export function sortByBalance<T extends BalanceCandidate>(rows: readonly T[]): T[] {
+  const rents = rows.flatMap((row) => (row.rent == null ? [] : [row.rent]));
+  const minutes = rows.map((row) => row.minutes);
+  const scale = (values: number[]) => {
+    const low = Math.min(...values);
+    const span = Math.max(...values) - low;
+    return (value: number) => (span > 0 ? (value - low) / span : 0);
+  };
+  const rentScore = rents.length ? scale(rents) : () => 0;
+  const driveScore = minutes.length ? scale(minutes) : () => 0;
+  const score = (row: T) =>
+    row.rent == null ? null : rentScore(row.rent) + driveScore(row.minutes);
+  return rows
+    .map((row) => ({ row, score: score(row) }))
+    .sort((a, b) => {
+      if (a.score == null || b.score == null) {
+        if (a.score != null) return -1;
+        if (b.score != null) return 1;
+        return a.row.minutes - b.row.minutes;
+      }
+      return a.score - b.score || a.row.minutes - b.row.minutes;
+    })
+    .map(({ row }) => row);
+}
+
 /** Most towns sent to the routing provider for one search. */
 export const COMMUTE_SEARCH_CANDIDATES = 100;
 /** Most towns one search returns, quickest drives first. */
