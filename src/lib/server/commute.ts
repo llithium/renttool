@@ -1,6 +1,9 @@
 import { error } from '@sveltejs/kit';
 import { env } from '$env/dynamic/private';
 import { parseDurations, type CommuteLocation } from '$lib/commute';
+import { nearbyPlaces } from '$lib/data/places';
+import { placeProfile } from './placeProfiles';
+import RUSH_HOUR_RAW from './rush-hour.json';
 
 // Public providers are for light, interactive use. Reject bursts rather than queueing them.
 // This guard is per server instance; larger deployments need a shared provider quota.
@@ -52,4 +55,40 @@ export async function drivingMinutes(
   } catch {
     return null;
   }
+}
+
+interface RushHourData {
+  meta: { source: string; year: number; url: string };
+  metros: Record<string, [csi: number, urbanArea: string]>;
+}
+const RUSH_HOUR = RUSH_HOUR_RAW as unknown as RushHourData;
+
+/** How much longer rush hour makes a drive where the job is, from its metro's urban area. */
+export interface RushHour {
+  /** Peak-direction rush-hour time over free-flow time (TTI's Commuter Stress Index). */
+  factor: number;
+  /** The TTI urban area the index describes, e.g. "Denver-Aurora CO". */
+  area: string;
+  source: string;
+  year: number;
+  url: string;
+}
+
+export function rushHourAt(lat: number, lng: number): RushHour | null {
+  // The nearest place with a profile says which metro the job is in.
+  const places = nearbyPlaces(lat, lng, { radiusMiles: 15, excludeMiles: 0, limit: 40 }).sort(
+    (a, b) => a.miles - b.miles
+  );
+  const metro = places
+    .map((place) => placeProfile(place.city, place.state)?.priceArea)
+    .find((area) => area != null);
+  const entry = metro ? RUSH_HOUR.metros[metro] : undefined;
+  if (!entry) return null;
+  return {
+    factor: entry[0],
+    area: entry[1].replace(/ ([A-Z]{2}(?:-[A-Z]{2})*)$/, ', $1'),
+    source: RUSH_HOUR.meta.source,
+    year: RUSH_HOUR.meta.year,
+    url: RUSH_HOUR.meta.url
+  };
 }

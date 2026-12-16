@@ -56,10 +56,49 @@ export async function searchJobAddress(
   );
 }
 
+/** Rush-hour slowdown where the job is, from TTI's Urban Mobility Report. */
+export interface RushHour {
+  factor: number;
+  area: string;
+  source: string;
+  year: number;
+  url: string;
+}
+
 export interface CommuteTownsResult {
   towns: CommuteTown[];
   /** How many towns were routed, so an empty result can say what was tried. */
   searched: number;
+  rushHour: RushHour | null;
+}
+
+function parseRushHour(value: unknown): RushHour | null {
+  if (!value || typeof value !== 'object') return null;
+  const rush = value as Record<string, unknown>;
+  if (
+    typeof rush.factor !== 'number' ||
+    !Number.isFinite(rush.factor) ||
+    rush.factor < 1 ||
+    rush.factor > 3 ||
+    typeof rush.area !== 'string' ||
+    typeof rush.source !== 'string' ||
+    typeof rush.year !== 'number' ||
+    typeof rush.url !== 'string' ||
+    !rush.url.startsWith('https://')
+  )
+    return null;
+  return {
+    factor: rush.factor,
+    area: rush.area.slice(0, 120),
+    source: rush.source.slice(0, 160),
+    year: rush.year,
+    url: rush.url
+  };
+}
+
+/** Rush-hour minutes for a no-traffic drive. */
+export function rushHourMinutes(minutes: number, rushHour: RushHour | null): number {
+  return rushHour ? Math.round(minutes * rushHour.factor) : minutes;
 }
 
 /** Towns within `maximum` driving minutes of a job. Throws an Error with a message fit to show. */
@@ -94,5 +133,5 @@ export async function fetchCommuteTowns(
     : [];
   const searched =
     typeof record.searched === 'number' && Number.isFinite(record.searched) ? record.searched : 0;
-  return { towns, searched };
+  return { towns, searched, rushHour: parseRushHour(record.rushHour) };
 }

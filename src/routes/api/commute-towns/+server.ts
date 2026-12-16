@@ -10,7 +10,7 @@ import {
 import { coordinatesFromSearch, haversineMiles } from '$lib/geo';
 import { nearbyPlaces, placeKey } from '$lib/data/places';
 import { COORDS } from '$lib/data/coordinates';
-import { claimProvider, drivingMinutes } from '$lib/server/commute';
+import { claimProvider, drivingMinutes, rushHourAt } from '$lib/server/commute';
 
 /** Below this, a place is usually a crossroads; it only counts where little else is around. */
 const SMALL_PLACE = 1000;
@@ -27,6 +27,7 @@ export const GET: RequestHandler = async ({ url, fetch, setHeaders }) => {
   if (!coordinates || !maximum)
     error(400, `Provide lat, lng and max (one of ${COMMUTE_LIMITS.join(', ')} minutes).`);
   const [lat, lng] = coordinates;
+  const rushHour = rushHourAt(lat, lng);
 
   const seen = new Set<string>();
   const nearby = nearbyPlaces(lat, lng, {
@@ -53,7 +54,7 @@ export const GET: RequestHandler = async ({ url, fetch, setHeaders }) => {
 
   if (!candidates.length) {
     setHeaders({ 'Cache-Control': 'public, max-age=3600, s-maxage=604800' });
-    return json({ towns: [], maximum, searched: 0 });
+    return json({ towns: [], maximum, searched: 0, rushHour });
   }
 
   claimProvider('osrm');
@@ -80,5 +81,5 @@ export const GET: RequestHandler = async ({ url, fetch, setHeaders }) => {
 
   // Roads change slowly and the places data is bundled, so a result keeps for a week.
   setHeaders({ 'Cache-Control': 'public, max-age=3600, s-maxage=604800' });
-  return json({ towns, maximum, searched: candidates.length });
+  return json({ towns, maximum, searched: candidates.length, rushHour });
 };

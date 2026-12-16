@@ -33,6 +33,48 @@ fmr = load_script("build_fmr_data", "build-fmr-data.py")
 updater = load_script("update_data", "update-data.py")
 state_tax = load_script("build_state_tax_data", "build-state-tax-data.py")
 profiles = load_script("build_place_profiles", "build-place-profiles.py")
+rush_hour = load_script("build_rush_hour_data", "build-rush-hour-data.py")
+
+
+class RushHourBuilderTests(unittest.TestCase):
+    def test_reads_urban_area_and_metro_names(self) -> None:
+        self.assertEqual(rush_hour.split_area("Denver-Aurora CO"), (["denver", "aurora"], {"CO"}))
+        self.assertEqual(rush_hour.split_area("Walla Walla-WA-OR"), (["walla walla"], {"WA", "OR"}))
+        self.assertEqual(
+            rush_hour.split_area("Louisville/Jefferson County, KY-IN metro area"),
+            (["louisville"], {"KY", "IN"}),
+        )
+        self.assertEqual(
+            rush_hour.split_area("Urban Honolulu, HI metro area"), (["honolulu"], {"HI"})
+        )
+        self.assertEqual(rush_hour.split_area("Colorado outside metro areas"), ([], set()))
+
+    def test_metros_take_the_largest_area_led_by_their_first_principal_city(self) -> None:
+        def area(name: str, population: float, csi: float, state: str) -> dict:
+            cities, states = rush_hour.split_area(name)
+            return {"name": name, "cities": cities, "states": states | {state},
+                    "population": population, "csi": csi}
+
+        areas = [
+            area("Portland OR-WA", 2000, 1.35, "OR"),
+            area("Portland ME", 200, 1.1, "ME"),
+            area("Aurora IL", 300, 1.15, "IL"),
+            area("Denver-Aurora CO", 2700, 1.43, "CO"),
+        ]
+        matched = rush_hour.match_metros(
+            [
+                "Portland-Vancouver-Hillsboro, OR-WA metro area",
+                "Portland-South Portland, ME metro area",
+                "Denver-Aurora-Centennial, CO metro area",
+                "Maine outside metro areas",
+            ],
+            areas,
+        )
+        self.assertEqual(matched, {
+            "Portland-Vancouver-Hillsboro, OR-WA metro area": [1.35, "Portland OR-WA"],
+            "Portland-South Portland, ME metro area": [1.1, "Portland ME"],
+            "Denver-Aurora-Centennial, CO metro area": [1.43, "Denver-Aurora CO"],
+        })
 
 
 class ApartmentListBuilderTests(unittest.TestCase):

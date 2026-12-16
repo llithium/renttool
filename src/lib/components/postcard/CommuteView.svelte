@@ -10,7 +10,12 @@
     type CommuteSettings,
     type CommuteTown
   } from '$lib/commute';
-  import { fetchCommuteTowns, searchJobAddress } from '$lib/commuteSearch';
+  import {
+    fetchCommuteTowns,
+    rushHourMinutes,
+    searchJobAddress,
+    type RushHour
+  } from '$lib/commuteSearch';
   import { computeBudget } from '$lib/budget';
   import { money } from '$lib/format';
   import { housingRent, rentCeiling } from '$lib/planning';
@@ -30,12 +35,17 @@
     presentation,
     salary,
     settings,
-    onchange
+    onchange,
+    rushHourOn = true,
+    ontraffic
   }: {
     presentation: RentPlanPresentation;
     salary: SalaryFieldState;
     settings: CommuteSettings;
     onchange: (settings: CommuteSettings) => void;
+    /** Show rush-hour drive times where the area has congestion data. */
+    rushHourOn?: boolean;
+    ontraffic: (rushHourOn: boolean) => void;
   } = $props();
 
   const PAGE = 12;
@@ -47,8 +57,20 @@
   let suggestions = $state<CommuteDestination[]>([]);
   let searching = $state(false);
   let searchMessage = $state('');
-  let towns = $state<CommuteTown[]>([]);
+  let routed = $state<CommuteTown[]>([]);
   let searched = $state(0);
+  let rushHour = $state<RushHour | null>(null);
+  let rush = $derived(rushHourOn ? rushHour : null);
+  /** Towns within the limit at the chosen traffic; `minutes` is the time shown, `free` the no-traffic time. */
+  let towns = $derived(
+    routed
+      .map((town) => ({
+        ...town,
+        free: town.minutes,
+        minutes: rushHourMinutes(town.minutes, rush)
+      }))
+      .filter((town) => town.minutes <= maximum)
+  );
   let routing = $state(false);
   let routeError = $state('');
   let retry = $state(0);
@@ -194,8 +216,9 @@
     const target = job;
     const limitMinutes = maximum;
     void retry;
-    towns = [];
+    routed = [];
     searched = 0;
+    rushHour = null;
     routeError = '';
     pendingRents = [];
     if (!target) {
@@ -207,8 +230,9 @@
     fetchCommuteTowns(target, limitMinutes, controller.signal)
       .then((result) => {
         if (controller.signal.aborted) return;
-        towns = result.towns;
+        routed = result.towns;
         searched = result.searched;
+        rushHour = result.rushHour;
         routing = false;
         void checkRents(result.towns, controller.signal);
       })
@@ -391,6 +415,27 @@
             >
           {/each}
         </div>
+        {#if job && !routing && !routeError}
+          {#if rushHour}
+            <div class="pc-seg pc-cm-traffic" role="group" aria-label="Traffic">
+              <button type="button" aria-pressed={rushHourOn} onclick={() => ontraffic(true)}
+                >Rush hour</button
+              >
+              <button type="button" aria-pressed={!rushHourOn} onclick={() => ontraffic(false)}
+                >No traffic</button
+              >
+            </div>
+            <p class="pc-cm-note">
+              {rushHourOn
+                ? `Rush hour in the ${rushHour.area} area adds about ${Math.round((rushHour.factor - 1) * 100)}% to a drive.`
+                : 'Drive times assume empty roads.'}
+            </p>
+          {:else}
+            <p class="pc-cm-note">
+              There's no rush-hour data for this area, so drive times assume light traffic.
+            </p>
+          {/if}
+        {/if}
       </div>
 
       <div class="pc-cm-offer">
@@ -418,7 +463,9 @@
         <div class="pc-cm-tally" data-testid="commute-tally">
           <p>
             <strong class="pc-display">{towns.length}</strong>
-            {towns.length === 1 ? 'town' : 'towns'} within {maximum} min
+            {towns.length === 1 ? 'town' : 'towns'} within {maximum} min{rush
+              ? ' at rush hour'
+              : ''}
           </p>
           {#if tallyTotal && presentation.salary != null}
             <div class="pc-cm-bar" aria-hidden="true">
@@ -446,11 +493,15 @@
               Finding towns within {maximum} minutes
             {:else}
               {towns.length}
-              {towns.length === 1 ? 'town' : 'towns'} within a {maximum}-minute drive
+              {towns.length === 1 ? 'town' : 'towns'} within a {maximum}-minute drive{rush
+                ? ' at rush hour'
+                : ''}
             {/if}
           </h2>
           <p class="pc-lede">
-            Drive times run from each town's center to the job, without traffic.
+            {rush
+              ? "Drive times run from each town's center to the job at rush hour."
+              : "Drive times run from each town's center to the job, without traffic."}
             {baseCeiling != null
               ? `The dark tick is your ceiling for ${words.short.toLowerCase()} rent.`
               : 'Add a salary to see what fits.'}
@@ -487,9 +538,11 @@
       {:else if !towns.length}
         <div class="pc-panel pc-cm-empty">
           <p>
-            {searched
-              ? `None of the ${searched} towns around the job are within ${maximum} minutes by car.`
-              : 'There are no towns in our list near this address.'}
+            {routed.length && rush
+              ? `None of the towns around the job are within ${maximum} minutes at rush hour.`
+              : searched
+                ? `None of the ${searched} towns around the job are within ${maximum} minutes by car.`
+                : 'There are no towns in our list near this address.'}
             {maximum < 90 ? 'Try a longer drive.' : ''}
           </p>
         </div>
@@ -505,6 +558,7 @@
               </div>
               <div class="pc-cm-time">
                 <span class="pc-cm-minutes pc-display">{row.town.minutes}<small>min</small></span>
+                {#if rush}<span class="pc-cm-free">{row.town.free} min with no traffic</span>{/if}
                 <div
                   class="pc-cm-road"
                   role="img"
@@ -566,7 +620,12 @@
         <p class="pc-cm-foot">
           We timed the drive from the {searched} largest towns around the job. Each town's ceiling uses
           estimated take-home pay there, so state and local taxes count. Drive times: OSRM on OpenStreetMap
-          data (© OpenStreetMap contributors).
+          data (© OpenStreetMap contributors).{#if rushHour}
+            Rush hour uses the {rushHour.area} area's Commuter Stress Index ({rushHour.factor.toFixed(
+              2
+            )}) from the
+            <a href={rushHour.url} target="_blank" rel="noopener">{rushHour.source}</a>
+            ({rushHour.year} data), an average for the area, not live traffic.{/if}
         </p>
       {/if}
     </section>
@@ -715,6 +774,19 @@
     align-self: flex-start;
     max-width: 100%;
     overflow-x: auto;
+  }
+  .pc-cm-traffic {
+    align-self: flex-start;
+    margin-top: 0.25rem;
+  }
+  .pc-cm-free {
+    margin-top: -0.125rem;
+    color: var(--muted);
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+  .pc-cm-foot a {
+    color: inherit;
   }
   .pc-cm-offer {
     display: flex;

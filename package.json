@@ -22,6 +22,7 @@
     "data:profiles": "python3 scripts/build-place-profiles.py --year 2024",
     "data:state-tax": "python3 scripts/build-state-tax-data.py",
     "data:places": "python3 scripts/build-places-data.py",
+    "data:traffic": "python3 scripts/build-rush-hour-data.py",
     "data:check:rents": "python3 scripts/build-apartment-list-data.py --check",
     "test:watch": "vitest",
     "test:e2e:install": "playwright install chromium",

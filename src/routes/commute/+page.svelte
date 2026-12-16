@@ -20,6 +20,7 @@
   let settings = $state<CommuteSettings>(
     commuteFromSearch(page.url.searchParams) ?? normalizeCommuteSettings(null)
   );
+  let rushHourOn = $state(page.url.searchParams.get('traffic') !== 'none');
   let salaryTimer: ReturnType<typeof setTimeout> | undefined;
 
   function writeUrl() {
@@ -27,6 +28,8 @@
     if (plan.salary != null) search.set('salary', String(plan.salary));
     else search.delete('salary');
     writeCommuteSearch(search, settings);
+    if (rushHourOn) search.delete('traffic');
+    else search.set('traffic', 'none');
     const query = search.toString();
     replaceState(query ? `?${query}` : location.pathname, history.state ?? {});
   }
@@ -89,7 +92,17 @@
 </svelte:head>
 
 <main id="main-content" tabindex="-1" data-hydrated={hydrated ? 'true' : 'false'}>
-  <CommuteView presentation={plan} {salary} {settings} onchange={change} />
+  <CommuteView
+    presentation={plan}
+    {salary}
+    {settings}
+    onchange={change}
+    {rushHourOn}
+    ontraffic={(on) => {
+      rushHourOn = on;
+      writeUrl();
+    }}
+  />
 </main>
 
 <style>

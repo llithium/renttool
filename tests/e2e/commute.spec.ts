@@ -66,7 +66,14 @@ test.beforeEach(async ({ page }) => {
       json: {
         towns: towns.filter((town) => town.minutes <= max),
         maximum: max,
-        searched: 40
+        searched: 40,
+        rushHour: {
+          factor: 1.26,
+          area: 'Salt Lake City-West Valley City, UT',
+          source: 'Texas A&M Transportation Institute, 2025 Urban Mobility Report',
+          year: 2024,
+          url: 'https://mobility.tamu.edu/umr/data-and-trends/'
+        }
       }
     });
   });
@@ -87,10 +94,18 @@ test('finds towns within a drive of a job and reads their rent against the offer
   await page.getByRole('button', { name: JOB.label }).click();
   await expect(page.getByText(`Driving to ${JOB.label}`)).toBeVisible();
 
+  // Rush hour is on by default: Draper's 26-minute drive becomes 33 minutes.
   await expect(
-    page.getByRole('heading', { name: '3 towns within a 30-minute drive' })
+    page.getByRole('heading', { name: '2 towns within a 30-minute drive at rush hour' })
   ).toBeVisible();
   const rows = page.locator('.pc-cm-row');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(1)).toContainText('14 min with no traffic');
+  await page.getByRole('button', { name: 'No traffic' }).click();
+  await expect(page).toHaveURL(/traffic=none/);
+  await expect(
+    page.getByRole('heading', { name: '3 towns within a 30-minute drive', exact: true })
+  ).toBeVisible();
   await expect(rows).toHaveCount(3);
   await expect(rows.first()).toContainText('Salt Lake City');
   await expect(rows.first()).toContainText('4min');
@@ -101,7 +116,7 @@ test('finds towns within a drive of a job and reads their rent against the offer
 
   await page.getByRole('button', { name: '15 min', exact: true }).click();
   await expect(
-    page.getByRole('heading', { name: '2 towns within a 15-minute drive' })
+    page.getByRole('heading', { name: '2 towns within a 15-minute drive', exact: true })
   ).toBeVisible();
 
   const result = await new AxeBuilder({ page }).exclude('.leaflet-container').analyze();
@@ -146,8 +161,9 @@ test('opens a bookmarked search in a fresh browser', async ({ page }) => {
     'aria-pressed',
     'true'
   );
+  // At rush hour Murray's 14 minutes becomes 18, over the 15-minute limit.
   await expect(
-    page.getByRole('heading', { name: '2 towns within a 15-minute drive' })
+    page.getByRole('heading', { name: '1 town within a 15-minute drive at rush hour' })
   ).toBeVisible();
   await page.getByRole('button', { name: '45 min', exact: true }).click();
   await expect(page).toHaveURL(/drive=45/);

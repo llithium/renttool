@@ -40,6 +40,10 @@ describe('commute towns endpoint', () => {
     expect(body.towns[0]).toMatchObject({ label: 'Denver, CO', city: 'Denver', state: 'CO' });
     expect(body.searched).toBeGreaterThan(4);
     expect(body.searched).toBeLessThanOrEqual(100);
+    // Denver's peak-direction rush hour, from TTI's Urban Mobility Report.
+    expect(body.rushHour).toMatchObject({ area: 'Denver-Aurora, CO' });
+    expect(body.rushHour.factor).toBeGreaterThan(1.2);
+    expect(body.rushHour.factor).toBeLessThan(1.7);
     const labels = body.towns.map((town: { label: string }) => town.label);
     expect(new Set(labels).size).toBe(labels.length);
     expect(request.setHeaders).toHaveBeenCalledWith({
@@ -79,7 +83,12 @@ describe('commute towns endpoint', () => {
 
   it('answers far from any town without calling the provider', async () => {
     const request = event({ lat: '0', lng: '-140', max: '30' });
-    expect(await (await GET(request)).json()).toEqual({ towns: [], maximum: 30, searched: 0 });
+    expect(await (await GET(request)).json()).toEqual({
+      towns: [],
+      maximum: 30,
+      searched: 0,
+      rushHour: null
+    });
     expect(request.fetch).not.toHaveBeenCalled();
   });
 });
