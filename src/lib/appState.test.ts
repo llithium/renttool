@@ -817,7 +817,7 @@ describe('RentPlanWorkspace', () => {
     ]);
   });
 
-  it('restores complete comparison salaries from a shared link over older local state', () => {
+  it('restores complete comparison salaries from a bookmarked link over older local state', () => {
     const plan = new RentPlanWorkspace(
       adapters(unavailableRent, {
         'rentToolLast.v3': JSON.stringify({
@@ -836,7 +836,7 @@ describe('RentPlanWorkspace', () => {
     expect(plan.salary).toBe(70_000);
   });
 
-  it('uses deterministic salaries for older shared links without entry salaries', () => {
+  it('uses deterministic salaries for older links without entry salaries', () => {
     const withPlanSalary = new RentPlanWorkspace(adapters(unavailableRent));
     withPlanSalary.hydrateFromSearch(
       new URLSearchParams({ salary: '70000', compare: 'Austin, TX' })

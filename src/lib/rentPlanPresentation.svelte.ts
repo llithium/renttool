@@ -202,15 +202,6 @@ export class RentPlanPresentation {
     return this.workspace.buildHref(pathname);
   }
 
-  buildShareUrl(origin: string, scope: 'cities' | 'full' = 'cities', pathname = '/'): string {
-    const search = new URLSearchParams(this.buildSearch());
-    if (scope === 'cities') {
-      const publicFields = new Set(['city', 'lat', 'lng', 'compare', 'compare-offlist', 'housing']);
-      for (const key of [...search.keys()]) if (!publicFields.has(key)) search.delete(key);
-    }
-    return new URL(search.size ? `${pathname}?${search}` : pathname, origin).href;
-  }
-
   hydrateFromSearch(search: URLSearchParams): boolean {
     return this.workspace.hydrateFromSearch(search);
   }

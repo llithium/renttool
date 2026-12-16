@@ -39,7 +39,7 @@ function presentation(result = rent): RentPlanPresentation {
 }
 
 describe('RentPlanPresentation', () => {
-  it('shares cities by default and financial details only in a full link', async () => {
+  it('keeps the full plan in page links for bookmarking', async () => {
     const plan = presentation();
     plan.setSalary(80000);
     await plan.chooseCity(suggestion('Private, ZZ'));
@@ -53,15 +53,7 @@ describe('RentPlanPresentation', () => {
     plan.addComparison('Tampa, FL');
     plan.setComparisonExpenses('Tampa, FL', 0);
     plan.setComparisonActualTakeHome('Tampa, FL', 4100);
-    const publicLink = new URL(plan.buildShareUrl('https://rent.test'));
-    expect([...publicLink.searchParams.keys()]).toEqual([
-      'city',
-      'lat',
-      'lng',
-      'compare',
-      'housing'
-    ]);
-    const full = new URL(plan.buildShareUrl('https://rent.test', 'full', '/compare'));
+    const full = new URL(plan.buildHref('/compare'), 'https://rent.test');
     expect(full.pathname).toBe('/compare');
     expect(full.searchParams.get('take-home')).toBe('4000');
     expect(full.searchParams.get('buffer')).toBe('300');
@@ -140,11 +132,11 @@ describe('RentPlanPresentation', () => {
     expect(plan.comparisonCities.map((city) => city.name)).toEqual(['Tampa, FL']);
     expect(plan.comparisonEntries.map((entry) => entry.city.name)).toEqual(['Tampa, FL']);
 
-    const shareUrl = new URL(plan.buildHref('/compare'), 'https://rent.test');
-    expect(shareUrl.pathname).toBe('/compare');
-    expect(shareUrl.searchParams.get('salary')).toBe('96000');
-    expect(shareUrl.searchParams.get('city')).toBe('Current, ZZ');
-    expect(shareUrl.searchParams.getAll('compare')).toEqual(['Tampa, FL']);
+    const compareUrl = new URL(plan.buildHref('/compare'), 'https://rent.test');
+    expect(compareUrl.pathname).toBe('/compare');
+    expect(compareUrl.searchParams.get('salary')).toBe('96000');
+    expect(compareUrl.searchParams.get('city')).toBe('Current, ZZ');
+    expect(compareUrl.searchParams.getAll('compare')).toEqual(['Tampa, FL']);
 
     expect(plan.selectComparisonCity('Tampa, FL')).toBe(true);
     expect(plan.activeCity?.name).toBe('Tampa, FL');
@@ -156,6 +148,6 @@ describe('RentPlanPresentation', () => {
       expect(plan.addComparison(city)).toMatchObject({ status: 'added', name: city });
     }
     expect(plan.comparisonFull).toBe(true);
-    expect(plan.buildShareUrl('https://rent.test')).toMatch(/^https:\/\/rent\.test\/?\?/);
+    expect(plan.buildHref('/compare')).toMatch(/^\/compare\?/);
   });
 });

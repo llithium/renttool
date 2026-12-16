@@ -17,7 +17,6 @@
   import type { CitySuggestion } from '$lib/types';
   import TopBar from '$lib/components/postcard/TopBar.svelte';
   import HousingToggle from '$lib/components/postcard/HousingToggle.svelte';
-  import ShareMenu from '$lib/components/postcard/ShareMenu.svelte';
   import PlaceSearch from '$lib/components/postcard/PlaceSearch.svelte';
   import RackCard from '$lib/components/postcard/RackCard.svelte';
   import CostsSection from '$lib/components/postcard/CostsSection.svelte';
@@ -176,11 +175,6 @@
           value={housing}
           onchange={(value) => plan.setOptions({ ...plan.options, housing: value })}
         />
-        {#if count}<ShareMenu
-            presentation={plan}
-            pathname="/compare"
-            label="Share comparison"
-          />{/if}
       {/snippet}
     </TopBar>
 

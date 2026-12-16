@@ -786,10 +786,10 @@ export class RentPlanWorkspace {
     };
   }
 
-  /** Serialize the shareable state (salary, selected city, compare list) into a
+  /** Serialize the bookmarkable state (salary, selected city, compare list) into a
    * canonical query string. Fixed param order so equal state yields an identical
    * string — the write-effect relies on that to short-circuit no-op updates.
-   * Coords ride along only for an off-list selected city, so a fresh recipient can
+   * Coords ride along only for an off-list selected city, so a fresh page load can
    * re-resolve its rent (see hydrateFromSearch). */
   buildSearch(salaryOverride?: number | null): string {
     return serializeRentPlan(

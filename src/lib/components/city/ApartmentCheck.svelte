@@ -150,8 +150,8 @@
           </dl>
           <p class="mt-3 text-meta text-muted">
             Move-in cash includes the first month’s housing costs, deposit, and entered upfront
-            costs. Check payment timing with the property. Apartment inputs are temporary and
-            excluded from shared links.
+            costs. Check payment timing with the property. Apartment inputs are temporary and aren’t
+            saved in the page address.
           </p>
         </div>
       {/if}

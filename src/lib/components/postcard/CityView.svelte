@@ -9,7 +9,6 @@
   import PlaceSearch from './PlaceSearch.svelte';
   import SalaryField from './SalaryField.svelte';
   import HousingToggle from './HousingToggle.svelte';
-  import ShareMenu from './ShareMenu.svelte';
   import CityPostcard from './CityPostcard.svelte';
   import MoneySection from './MoneySection.svelte';
   import CostsSection from './CostsSection.svelte';
@@ -99,7 +98,6 @@
           : undefined}
         >Compare{#if compareCount}<span class="pc-top-count">{compareCount}</span>{/if}</a
       >
-      <ShareMenu {presentation} />
     {/snippet}
   </TopBar>
 

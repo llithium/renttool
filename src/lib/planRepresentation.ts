@@ -136,7 +136,7 @@ export function appendComparisonParameters(
   }
 }
 
-/** Serialize the shareable rent plan into a canonical query string. */
+/** Serialize the bookmarkable rent plan into a canonical query string. */
 export function serializeRentPlan(input: RentPlanRepresentationInput): string {
   const search = new URLSearchParams();
   const salary = normalizeSalary(input.salary);
@@ -165,7 +165,7 @@ export function serializeRentPlan(input: RentPlanRepresentationInput): string {
   return search.toString();
 }
 
-/** Build a path whose query is the canonical shareable rent-plan representation. */
+/** Build a path whose query is the canonical bookmarkable rent-plan representation. */
 export function rentPlanHref(pathname: string, input: RentPlanRepresentationInput): string {
   const search = serializeRentPlan(input);
   return search ? `${pathname}?${search}` : pathname;
