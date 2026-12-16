@@ -2,7 +2,7 @@
   import { money } from '$lib/format';
   import { jobTitle, type SavedJob } from '$lib/jobs';
   import type { AreaTown, JobAreaState, JobAreaSummary } from '$lib/jobArea.svelte';
-  import { MAX_SALARY, parseSalaryInput, sanitizeSalaryInput } from '$lib/salary';
+  import { MAX_SALARY, parseSalaryInput, sanitizeSalaryInput, showSalaryDraft } from '$lib/salary';
 
   /**
    * The navy card that leads a saved job's rack: a sketch of the towns in reach,
@@ -42,9 +42,11 @@
   let checking = $derived(area.checking.length > 0);
 
   function input(event: Event) {
-    const digits = sanitizeSalaryInput((event.currentTarget as HTMLInputElement).value);
+    const field = event.currentTarget as HTMLInputElement;
+    const digits = sanitizeSalaryInput(field.value);
     const parsed = parseSalaryInput(digits);
     draft = digits ? Number.parseInt(digits, 10).toLocaleString() : '';
+    showSalaryDraft(field, draft);
     error =
       !digits || parsed == null || parsed <= 0
         ? 'Enter a salary.'
