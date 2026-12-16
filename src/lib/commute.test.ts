@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  commuteFromSearch,
   commuteSearchRadius,
   isLocation,
   matchesCommute,
   parseAddresses,
   parseCommuteTown,
-  parseDurations
+  parseDurations,
+  writeCommuteSearch
 } from './commute';
 
 describe('commute filtering', () => {
@@ -95,5 +97,33 @@ describe('commute town search', () => {
     expect(parseCommuteTown({ ...town, state: 'Colorado' })).toBeNull();
     expect(parseCommuteTown({ ...town, lat: 200 })).toBeNull();
     expect(parseCommuteTown('Golden')).toBeNull();
+  });
+});
+
+describe('commute search links', () => {
+  it('round-trips the job and drive limit through link parameters', () => {
+    const search = new URLSearchParams('salary=58000');
+    writeCommuteSearch(search, {
+      destination: { lat: 39.753217123, lng: -104.99986361, label: '1701 Wynkoop St, Denver' },
+      maximum: 45
+    });
+    expect(search.toString()).toBe(
+      'salary=58000&job=1701+Wynkoop+St%2C+Denver&jlat=39.7532&jlng=-104.9999&drive=45'
+    );
+    expect(commuteFromSearch(search)).toEqual({
+      destination: { lat: 39.7532, lng: -104.9999, label: '1701 Wynkoop St, Denver' },
+      maximum: 45
+    });
+    writeCommuteSearch(search, { destination: null, maximum: 45 });
+    expect(search.toString()).toBe('salary=58000');
+  });
+  it('ignores links without usable coordinates and defaults odd limits', () => {
+    expect(commuteFromSearch(new URLSearchParams('job=Somewhere'))).toBeNull();
+    expect(commuteFromSearch(new URLSearchParams('jlat=&jlng=&job=x'))).toBeNull();
+    expect(commuteFromSearch(new URLSearchParams('jlat=200&jlng=10'))).toBeNull();
+    expect(commuteFromSearch(new URLSearchParams('jlat=40&jlng=-111&drive=7'))).toEqual({
+      destination: { lat: 40, lng: -111, label: 'Your job' },
+      maximum: 30
+    });
   });
 });

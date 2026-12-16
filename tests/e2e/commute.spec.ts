@@ -96,8 +96,8 @@ test('finds towns within a drive of a job and reads their rent against the offer
   await expect(rows.first()).toContainText('4min');
   await expect(rows.first()).toContainText(dollars(RENTS['Salt Lake City, UT'].r1));
   await expect(page.getByTestId('commute-tally')).toContainText('3 towns within 30 min');
-  // The job address stays out of the page address.
-  expect(page.url()).not.toContain('Salt+Palace');
+  // The search lives in the link, so it can be bookmarked.
+  await expect(page).toHaveURL(/job=Salt\+Palace.*jlat=40\.7608.*jlng=-111\.891.*drive=30/);
 
   await page.getByRole('button', { name: '15 min', exact: true }).click();
   await expect(
@@ -129,6 +129,30 @@ test('remembers the last job in this browser', async ({ page }) => {
   await page.getByRole('button', { name: 'Clear' }).click();
   await expect(page.getByLabel('Job address')).toHaveValue('');
   await expect(page.getByText('Your towns land here.')).toBeVisible();
+});
+
+test('opens a bookmarked search in a fresh browser', async ({ page }) => {
+  const params = new URLSearchParams({
+    salary: '58000',
+    job: JOB.label,
+    jlat: String(JOB.lat),
+    jlng: String(JOB.lng),
+    drive: '15'
+  });
+  await page.goto(`/commute?${params}`);
+  await hydrated(page);
+  await expect(page.getByLabel('Job address')).toHaveValue(JOB.label);
+  await expect(page.getByRole('button', { name: '15 min', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+  await expect(
+    page.getByRole('heading', { name: '2 towns within a 15-minute drive' })
+  ).toBeVisible();
+  await page.getByRole('button', { name: '45 min', exact: true }).click();
+  await expect(page).toHaveURL(/drive=45/);
+  await page.getByRole('button', { name: 'Clear' }).click();
+  await expect(page).toHaveURL(/\/commute\?salary=58000$/);
 });
 
 test('offers a retry when driving times are unavailable', async ({ page }) => {

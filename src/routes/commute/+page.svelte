@@ -4,21 +4,29 @@
   import { replaceState } from '$app/navigation';
   import { rentPlanPresentation as plan } from '$lib/rentPlanPresentation.svelte';
   import { createSalaryField } from '$lib/salaryField.svelte';
-  import { normalizeCommuteSettings, type CommuteSettings } from '$lib/commute';
+  import {
+    commuteFromSearch,
+    normalizeCommuteSettings,
+    writeCommuteSearch,
+    type CommuteSettings
+  } from '$lib/commute';
   import CommuteView from '$lib/components/postcard/CommuteView.svelte';
 
   const LAST_JOB_KEY = 'rent-tool-commute-search-v1';
 
-  // Like the city page's commute filter, the job address stays in this browser
-  // and out of the page address, so a shared link never carries where someone works.
+  // The job and drive limit live in the link so a search can be bookmarked; the
+  // last search is also kept in this browser for a plain visit to /commute.
   let hydrated = $state(false);
-  let settings = $state<CommuteSettings>(normalizeCommuteSettings(null));
+  let settings = $state<CommuteSettings>(
+    commuteFromSearch(page.url.searchParams) ?? normalizeCommuteSettings(null)
+  );
   let salaryTimer: ReturnType<typeof setTimeout> | undefined;
 
   function writeUrl() {
     const search = new URLSearchParams(location.search);
     if (plan.salary != null) search.set('salary', String(plan.salary));
     else search.delete('salary');
+    writeCommuteSearch(search, settings);
     const query = search.toString();
     replaceState(query ? `?${query}` : location.pathname, history.state ?? {});
   }
@@ -34,8 +42,9 @@
     try {
       localStorage.setItem(LAST_JOB_KEY, JSON.stringify(settings));
     } catch {
-      /* The search still works for this visit. */
+      /* The link still carries the search. */
     }
+    writeUrl();
   }
 
   onMount(() => {
@@ -45,10 +54,15 @@
       if (!plan.activeCity && !plan.comparisonNames.length) plan.restoreSession();
       if (urlSalary != null) plan.setSalary(urlSalary);
     }
-    try {
-      settings = normalizeCommuteSettings(JSON.parse(localStorage.getItem(LAST_JOB_KEY) ?? 'null'));
-    } catch {
-      /* Start with a blank search. */
+    if (!commuteFromSearch(page.url.searchParams)) {
+      try {
+        const saved = normalizeCommuteSettings(
+          JSON.parse(localStorage.getItem(LAST_JOB_KEY) ?? 'null')
+        );
+        if (saved.destination) change(saved);
+      } catch {
+        /* Start with a blank search. */
+      }
     }
     salary.reseed(plan.salary);
     hydrated = true;

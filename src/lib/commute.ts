@@ -181,6 +181,27 @@ export function parseCommuteTown(value: unknown): CommuteTown | null {
   };
 }
 
+/** The job address and drive limit carried in a commute-search link, if any. */
+export function commuteFromSearch(search: URLSearchParams): CommuteSettings | null {
+  if (!search.has('jlat') || !search.has('jlng')) return null;
+  const raw = { lat: Number(search.get('jlat')), lng: Number(search.get('jlng')) };
+  if (!search.get('jlat')?.trim() || !search.get('jlng')?.trim() || !isLocation(raw)) return null;
+  return normalizeCommuteSettings({
+    destination: { ...raw, label: (search.get('job') ?? '').trim() || 'Your job' },
+    maximum: Number(search.get('drive'))
+  });
+}
+
+/** Write the job address and drive limit into link parameters, or remove them. */
+export function writeCommuteSearch(search: URLSearchParams, settings: CommuteSettings): void {
+  for (const key of ['job', 'jlat', 'jlng', 'drive']) search.delete(key);
+  if (!settings.destination) return;
+  search.set('job', settings.destination.label);
+  search.set('jlat', String(roundCoordinate(settings.destination.lat)));
+  search.set('jlng', String(roundCoordinate(settings.destination.lng)));
+  search.set('drive', String(settings.maximum));
+}
+
 /** Census Geocoder matches, for street addresses Photon can't find. */
 export function parseCensusAddresses(data: unknown): CommuteDestination[] {
   const result =
