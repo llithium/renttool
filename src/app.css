@@ -373,6 +373,8 @@
 
   .pc-seg {
     display: inline-flex;
+    /* Hug the buttons even when a column flex or grid parent would stretch it. */
+    width: fit-content;
     min-height: 2.75rem;
     overflow: hidden;
     border: 1.5px solid var(--navy);

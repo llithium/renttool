@@ -128,6 +128,21 @@ test('falls back to the ridgeline when a photo fails to load', async ({ page }) 
   await expect(page.getByTestId('city-postcard').getByTestId('city-fallback-art')).toBeVisible();
 });
 
+test('segmented pills hug their buttons, even inside a stretching layout', async ({ page }) => {
+  await page.goto(SLC_URL);
+  await hydrated(page);
+  await page.getByText('Share plan', { exact: true }).click();
+  for (const name of ['Housing', 'Include in link']) {
+    const pill = page.getByRole('group', { name });
+    await expect(pill).toBeVisible();
+    const gap = await pill.evaluate((el) => {
+      const buttons = [...el.children].reduce((sum, b) => sum + b.getBoundingClientRect().width, 0);
+      return el.getBoundingClientRect().width - buttons;
+    });
+    expect(gap, `${name} pill`).toBeLessThan(6);
+  }
+});
+
 test('links out to listings, Wikipedia, and Google Maps', async ({ page }) => {
   await page.goto(SLC_URL);
   await hydrated(page);
