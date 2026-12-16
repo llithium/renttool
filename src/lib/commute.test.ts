@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { isLocation, matchesCommute, parseAddresses, parseDurations } from './commute';
+import {
+  commuteSearchRadius,
+  isLocation,
+  matchesCommute,
+  parseAddresses,
+  parseCommuteTown,
+  parseDurations
+} from './commute';
 
 describe('commute filtering', () => {
   it('rounds up route times, preserves missing routes, and applies an inclusive limit', () => {
@@ -61,5 +68,32 @@ describe('commute filtering', () => {
         ]
       })
     ).toEqual([{ label: '233 S Wacker Dr, Chicago, Illinois', lat: 41.878, lng: -87.636 }]);
+  });
+});
+
+describe('commute town search', () => {
+  it('sizes the search radius to the drive limit, within sensible bounds', () => {
+    expect(commuteSearchRadius(5)).toBe(8);
+    expect(commuteSearchRadius(30)).toBe(26);
+    expect(commuteSearchRadius(60)).toBe(51);
+    expect(commuteSearchRadius(240)).toBe(80);
+  });
+  it('accepts well-formed towns and rejects anything else', () => {
+    const town = {
+      label: 'Golden, CO',
+      city: 'Golden',
+      state: 'CO',
+      lat: 39.75,
+      lng: -105.22,
+      miles: 12.4,
+      minutes: 24,
+      pop: 20000
+    };
+    expect(parseCommuteTown(town)).toEqual(town);
+    expect(parseCommuteTown({ ...town, pop: null })).toEqual({ ...town, pop: null });
+    expect(parseCommuteTown({ ...town, minutes: null })).toBeNull();
+    expect(parseCommuteTown({ ...town, state: 'Colorado' })).toBeNull();
+    expect(parseCommuteTown({ ...town, lat: 200 })).toBeNull();
+    expect(parseCommuteTown('Golden')).toBeNull();
   });
 });

@@ -114,3 +114,117 @@ export function normalizeCommuteSettings(value: unknown): CommuteSettings {
   const maximum = COMMUTE_LIMITS.find((limit) => limit === settings.maximum) ?? 30;
   return { destination, maximum };
 }
+
+/** A town reachable from a job address, as returned by /api/commute-towns. */
+export interface CommuteTown {
+  label: string;
+  city: string;
+  state: string;
+  lat: number;
+  lng: number;
+  /** Straight-line miles from the job. */
+  miles: number;
+  /** Driving minutes from the town's center to the job, without traffic. */
+  minutes: number;
+  pop: number | null;
+}
+
+/** Most towns sent to the routing provider for one search. */
+export const COMMUTE_SEARCH_CANDIDATES = 100;
+/** Most towns one search returns, quickest drives first. */
+export const COMMUTE_TOWNS_SHOWN = 60;
+
+/**
+ * How far out to look for towns that might be within `maximum` minutes. Real
+ * drives cover roughly 0.5 to 0.8 straight-line miles a minute, so this keeps
+ * fast highway commutes while leaving out towns that can't possibly make it.
+ */
+export function commuteSearchRadius(maximum: number): number {
+  return Math.min(80, Math.max(8, Math.round(maximum * 0.85)));
+}
+
+/** Keep job coordinates short so the same address shares a cached result. */
+export function roundCoordinate(value: number): number {
+  return Math.round(value * 10_000) / 10_000;
+}
+
+/** Validate one town from the commute-towns payload. */
+export function parseCommuteTown(value: unknown): CommuteTown | null {
+  if (!value || typeof value !== 'object') return null;
+  const town = value as Record<string, unknown>;
+  if (
+    typeof town.label !== 'string' ||
+    !town.label.trim() ||
+    typeof town.city !== 'string' ||
+    !town.city.trim() ||
+    typeof town.state !== 'string' ||
+    !/^[A-Z]{2}$/.test(town.state) ||
+    !isLocation(town) ||
+    typeof town.miles !== 'number' ||
+    !Number.isFinite(town.miles) ||
+    town.miles < 0 ||
+    typeof town.minutes !== 'number' ||
+    !Number.isFinite(town.minutes) ||
+    town.minutes < 0 ||
+    (town.pop !== null && (typeof town.pop !== 'number' || !Number.isFinite(town.pop)))
+  )
+    return null;
+  return {
+    label: town.label.trim(),
+    city: town.city.trim(),
+    state: town.state,
+    lat: town.lat as number,
+    lng: town.lng as number,
+    miles: town.miles,
+    minutes: town.minutes,
+    pop: town.pop as number | null
+  };
+}
+
+/** Census Geocoder matches, for street addresses Photon can't find. */
+export function parseCensusAddresses(data: unknown): CommuteDestination[] {
+  const result =
+    data && typeof data === 'object' && 'result' in data ? (data.result as unknown) : null;
+  const matches =
+    result && typeof result === 'object' && 'addressMatches' in result
+      ? (result.addressMatches as unknown)
+      : null;
+  if (!Array.isArray(matches)) return [];
+  const results: CommuteDestination[] = [];
+  for (const match of matches as unknown[]) {
+    if (!match || typeof match !== 'object') continue;
+    const { matchedAddress, coordinates } = match as Record<string, unknown>;
+    if (typeof matchedAddress !== 'string' || !coordinates || typeof coordinates !== 'object')
+      continue;
+    const { x, y } = coordinates as Record<string, unknown>;
+    const location = { lat: y, lng: x };
+    if (!isLocation(location)) continue;
+    const label = titleCaseAddress(matchedAddress).slice(0, 300);
+    if (!label || results.some((existing) => existing.label === label)) continue;
+    results.push({ lat: location.lat, lng: location.lng, label });
+    if (results.length === 5) break;
+  }
+  return results;
+}
+
+/** "1600 PENNSYLVANIA AVE NW, WASHINGTON, DC, 20500" → "1600 Pennsylvania Ave NW, Washington, DC 20500". */
+function titleCaseAddress(address: string): string {
+  const parts = address
+    .trim()
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const zip = parts.length > 1 && /^\d{5}(-\d{4})?$/.test(parts.at(-1)!) ? parts.pop()! : '';
+  const state = parts.length > 1 && /^[A-Z]{2}$/.test(parts.at(-1)!) ? parts.pop()! : '';
+  const words = parts
+    .map((part) =>
+      part
+        .split(/\s+/)
+        .map((word) =>
+          /^(N|S|E|W|NE|NW|SE|SW)$/.test(word) ? word : word.charAt(0) + word.slice(1).toLowerCase()
+        )
+        .join(' ')
+    )
+    .join(', ');
+  return [words, [state, zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+}

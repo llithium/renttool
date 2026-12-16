@@ -1,0 +1,143 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import rentData from '../../src/lib/data/apartment-list-rents.json' with { type: 'json' };
+
+const RENTS = rentData.cities as Record<string, { r1: number; r2: number }>;
+const dollars = (value: number) => `$${Math.round(value).toLocaleString('en-US')}`;
+
+const JOB = {
+  lat: 40.7608,
+  lng: -111.891,
+  label: 'Salt Palace, 100 S West Temple, Salt Lake City'
+};
+const towns = [
+  {
+    label: 'Salt Lake City, UT',
+    city: 'Salt Lake City',
+    state: 'UT',
+    lat: 40.7608,
+    lng: -111.891,
+    miles: 0.4,
+    minutes: 4,
+    pop: 1100000
+  },
+  {
+    label: 'Murray, UT',
+    city: 'Murray',
+    state: 'UT',
+    lat: 40.66,
+    lng: -111.89,
+    miles: 7.6,
+    minutes: 14,
+    pop: 50000
+  },
+  {
+    label: 'Draper, UT',
+    city: 'Draper',
+    state: 'UT',
+    lat: 40.52,
+    lng: -111.86,
+    miles: 16.8,
+    minutes: 26,
+    pop: 51000
+  }
+];
+
+async function hydrated(page: Page) {
+  await page.waitForFunction(() => document.querySelector('main')?.dataset.hydrated === 'true');
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.route('https://tile.openstreetmap.org/**', (route) => route.abort());
+  await page.route('https://en.wikipedia.org/api/**', (route) =>
+    route.fulfill({ status: 404, json: { type: 'not_found' } })
+  );
+  await page.route('**/api/nearby**', (route) => route.fulfill({ json: { nearby: [] } }));
+  await page.route('**/api/commute-address', (route) =>
+    route.fulfill({
+      json: {
+        destinations: [JOB, { lat: 40.77, lng: -111.9, label: 'Another Salt Palace, Utah' }]
+      }
+    })
+  );
+  await page.route('**/api/commute-towns**', (route) => {
+    const max = Number(new URL(route.request().url()).searchParams.get('max'));
+    route.fulfill({
+      json: {
+        towns: towns.filter((town) => town.minutes <= max),
+        maximum: max,
+        searched: 40
+      }
+    });
+  });
+});
+
+test('finds towns within a drive of a job and reads their rent against the offer', async ({
+  page
+}) => {
+  await page.goto('/?salary=58000');
+  await hydrated(page);
+  await page.getByRole('link', { name: 'Search by commute instead' }).click();
+  await expect(page).toHaveURL(/\/commute\?salary=58000$/);
+  await hydrated(page);
+  await expect(page.getByRole('heading', { level: 1, name: 'Start from the job.' })).toBeVisible();
+
+  await page.getByLabel('Job address').fill('Salt Palace');
+  await page.getByRole('button', { name: 'Find', exact: true }).click();
+  await page.getByRole('button', { name: JOB.label }).click();
+  await expect(page.getByText(`Driving to ${JOB.label}`)).toBeVisible();
+
+  await expect(
+    page.getByRole('heading', { name: '3 towns within a 30-minute drive' })
+  ).toBeVisible();
+  const rows = page.locator('.pc-cm-row');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.first()).toContainText('Salt Lake City');
+  await expect(rows.first()).toContainText('4min');
+  await expect(rows.first()).toContainText(dollars(RENTS['Salt Lake City, UT'].r1));
+  await expect(page.getByTestId('commute-tally')).toContainText('3 towns within 30 min');
+  // The job address stays out of the page address.
+  expect(page.url()).not.toContain('Salt+Palace');
+
+  await page.getByRole('button', { name: '15 min', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: '2 towns within a 15-minute drive' })
+  ).toBeVisible();
+
+  const result = await new AxeBuilder({ page }).exclude('.leaflet-container').analyze();
+  expect(result.violations.filter((v) => ['serious', 'critical'].includes(v.impact ?? ''))).toEqual(
+    []
+  );
+
+  // Opening a town carries the job to its city page.
+  await rows.first().getByRole('link', { name: 'Salt Lake City' }).click();
+  await expect(page).toHaveURL(/\/city\?/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Salt Lake City' })).toBeVisible();
+});
+
+test('remembers the last job in this browser', async ({ page }) => {
+  await page.goto('/commute');
+  await hydrated(page);
+  await page.getByLabel('Job address').fill('Salt Palace');
+  await page.getByRole('button', { name: 'Find', exact: true }).click();
+  await page.getByRole('button', { name: JOB.label }).click();
+  await expect(page.getByRole('heading', { name: /towns within a 30-minute drive/ })).toBeVisible();
+
+  await page.reload();
+  await hydrated(page);
+  await expect(page.getByLabel('Job address')).toHaveValue(JOB.label);
+  await page.getByRole('button', { name: 'Clear' }).click();
+  await expect(page.getByLabel('Job address')).toHaveValue('');
+  await expect(page.getByText('Your towns land here.')).toBeVisible();
+});
+
+test('offers a retry when driving times are unavailable', async ({ page }) => {
+  await page.route('**/api/commute-towns**', (route) => route.fulfill({ status: 502, json: {} }));
+  await page.goto('/commute');
+  await hydrated(page);
+  await page.getByLabel('Job address').fill('Salt Palace');
+  await page.getByRole('button', { name: 'Find', exact: true }).click();
+  await page.getByRole('button', { name: JOB.label }).click();
+  await expect(page.getByText('Driving times are unavailable right now.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+});
