@@ -145,22 +145,24 @@
     <label class="pc-job-salary" for={`${id}-salary`}>
       <span>Salary</span>
       <span class="pc-job-salary-input"
-        >$<input
-          id={`${id}-salary`}
-          type="text"
-          inputmode="numeric"
-          autocomplete="off"
-          aria-label={`Salary for the ${jobTitle(job)}`}
-          aria-invalid={error ? 'true' : undefined}
-          value={shown}
-          oninput={input}
-          onblur={() => {
-            if (!error) draft = null;
-          }}
-          onkeydown={(event) => {
-            if (event.key === 'Enter') event.currentTarget.blur();
-          }}
-        /></span
+        >$<span class="pc-job-salary-fit" data-value={shown || '0'}
+          ><input
+            id={`${id}-salary`}
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            aria-label={`Salary for the ${jobTitle(job)}`}
+            aria-invalid={error ? 'true' : undefined}
+            value={shown}
+            oninput={input}
+            onblur={() => {
+              if (!error) draft = null;
+            }}
+            onkeydown={(event) => {
+              if (event.key === 'Enter') event.currentTarget.blur();
+            }}
+          /></span
+        ></span
       >
     </label>
     {#if error}<p class="pc-job-error" role="status">{error}</p>{/if}
@@ -301,15 +303,32 @@
     font-size: 1rem;
     font-weight: 700;
   }
+  /* The input sits on a hidden copy of its own value, so it is as wide as
+     the number in every browser and the $ stays right beside it. */
+  .pc-job-salary-fit {
+    position: relative;
+    display: inline-block;
+  }
+  .pc-job-salary-fit::after {
+    content: attr(data-value);
+    display: inline-block;
+    min-width: 1ch;
+    visibility: hidden;
+    white-space: pre;
+  }
+  .pc-job-salary-fit::after,
   .pc-job-salary input {
-    width: 5.75rem;
-    min-width: 3ch;
-    field-sizing: content;
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+  }
+  .pc-job-salary input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    padding: 0;
     border: 0;
     background: transparent;
     color: #fff;
-    font: inherit;
-    font-variant-numeric: tabular-nums;
     text-align: right;
     outline: none;
   }

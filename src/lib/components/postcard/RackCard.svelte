@@ -74,21 +74,25 @@
       <label class="pc-rack-offer" for={`${id}-salary`}>
         <span>Offer</span>
         <span class="pc-rack-offer-input"
-          >$<input
-            id={`${id}-salary`}
-            type="text"
-            inputmode="numeric"
-            autocomplete="off"
-            aria-label={`Salary offer in ${city.name}`}
-            aria-invalid={error ? 'true' : undefined}
-            aria-describedby={error ? `${id}-salary-error` : undefined}
-            value={salaries.displayed(city.name, entry.salary)}
-            oninput={(event) => salaries.oninput(city.name, event)}
-            onblur={() => salaries.commit(city.name)}
-            onkeydown={(event) => {
-              if (event.key === 'Enter') event.currentTarget.blur();
-            }}
-          /></span
+          >$<span
+            class="pc-rack-offer-fit"
+            data-value={salaries.displayed(city.name, entry.salary) || '0'}
+            ><input
+              id={`${id}-salary`}
+              type="text"
+              inputmode="numeric"
+              autocomplete="off"
+              aria-label={`Salary offer in ${city.name}`}
+              aria-invalid={error ? 'true' : undefined}
+              aria-describedby={error ? `${id}-salary-error` : undefined}
+              value={salaries.displayed(city.name, entry.salary)}
+              oninput={(event) => salaries.oninput(city.name, event)}
+              onblur={() => salaries.commit(city.name)}
+              onkeydown={(event) => {
+                if (event.key === 'Enter') event.currentTarget.blur();
+              }}
+            /></span
+          ></span
         >
       </label>
       {#if error}<p id={`${id}-salary-error`} class="pc-rack-error" role="status">{error}</p>{/if}
@@ -204,15 +208,32 @@
     font-size: 1rem;
     font-weight: 700;
   }
+  /* The input sits on a hidden copy of its own value, so it is as wide as
+     the number in every browser and the $ stays right beside it. */
+  .pc-rack-offer-fit {
+    position: relative;
+    display: inline-block;
+  }
+  .pc-rack-offer-fit::after {
+    content: attr(data-value);
+    display: inline-block;
+    min-width: 1ch;
+    visibility: hidden;
+    white-space: pre;
+  }
+  .pc-rack-offer-fit::after,
   .pc-rack-offer input {
-    width: 5.75rem;
-    min-width: 3ch;
-    field-sizing: content;
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+  }
+  .pc-rack-offer input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    padding: 0;
     border: 0;
     background: transparent;
     color: var(--navy);
-    font: inherit;
-    font-variant-numeric: tabular-nums;
     text-align: right;
     outline: none;
   }
