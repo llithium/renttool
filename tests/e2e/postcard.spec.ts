@@ -141,6 +141,37 @@ test('segmented pills hug their buttons, even inside a stretching layout', async
   expect(gap).toBeLessThan(6);
 });
 
+test("narrows Zillow to a saved job's commute", async ({ page }) => {
+  const job = {
+    id: 'slcjob',
+    label: 'Salt Palace, 100 S West Temple, Salt Lake City',
+    place: 'Salt Lake City, UT',
+    lat: 40.7608,
+    lng: -111.891,
+    drive: 45,
+    salary: 58000
+  };
+  await page.goto(`${SLC_URL}&saved-job=${encodeURIComponent(JSON.stringify(job))}`);
+  await hydrated(page);
+  const listings = page.locator('#listing-search');
+  await expect(listings).toContainText(
+    'Zillow also keeps to homes within a 45-minute rush-hour drive of your Salt Lake City job.'
+  );
+  const zillow = listings.getByRole('link', { name: 'Zillow, under $1,450, 45-min drive' });
+  const href = await zillow.getAttribute('href');
+  const state = JSON.parse(new URL(href!).searchParams.get('searchQueryState')!);
+  expect(state).toMatchObject({
+    commuteLat: job.lat,
+    commuteLng: job.lng,
+    filterState: {
+      comDest: { value: job.label },
+      comMax: { value: 45 },
+      comTime: { value: 'rushHour' }
+    }
+  });
+  await expect(listings.getByRole('link', { name: 'Apartments.com, under $1,400' })).toBeVisible();
+});
+
 test('links out to listings, Wikipedia, and Google Maps', async ({ page }) => {
   await page.goto(SLC_URL);
   await hydrated(page);
@@ -474,4 +505,22 @@ test('narrows nearby towns to a commute without putting the address in the link'
   await expect(section.getByRole('columnheader', { name: 'Drive' })).toBeVisible();
   await expect(section.locator('tbody')).toContainText('25 min');
   expect(page.url()).not.toContain('Temple');
+
+  const listings = page.locator('#listing-search');
+  await expect(listings).toContainText(
+    'Zillow also keeps to homes within a 30-minute off-peak drive of Temple Square.'
+  );
+  const href = await listings
+    .getByRole('link', { name: 'Zillow, under $1,450, 30-min drive' })
+    .getAttribute('href');
+  const state = JSON.parse(new URL(href!).searchParams.get('searchQueryState')!);
+  expect(state).toMatchObject({
+    commuteLat: 40.77,
+    commuteLng: -111.89,
+    filterState: {
+      comDest: { value: 'Temple Square, Salt Lake City, Utah' },
+      comMax: { value: 30 },
+      comTime: { value: 'offPeak' }
+    }
+  });
 });

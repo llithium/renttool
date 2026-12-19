@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   JOBS_STORAGE_KEY,
   MAX_SAVED_JOBS,
+  commuteJobFor,
   encodeSavedJob,
   jobIdFor,
   jobTitle,
@@ -263,5 +264,32 @@ describe('job areas', () => {
     expect(summary).toMatchObject({ total: 4, within: 2, above: 1, unknown: 1, medianRent: 1_233 });
     expect(summary.cheapestFit?.city).toBe('Englewood');
     expect(summary.quickestFit?.city).toBe('Edgewater');
+  });
+});
+
+describe('commuteJobFor', () => {
+  const denver = { ...denverJob, id: jobIdFor(denverJob.lat, denverJob.lng), name: null };
+  const slc = {
+    ...denver,
+    id: 'slc',
+    label: '222 South Main Street, Salt Lake City, Utah, 84101',
+    place: 'Salt Lake City, UT',
+    lat: 40.7637,
+    lng: -111.8911
+  };
+
+  it('uses the job a town is filed under', () => {
+    expect(commuteJobFor([denver, slc], { lat: 39.68, lng: -104.96 }, slc)).toBe(slc);
+  });
+
+  it('picks the nearest saved job within reach of the drive limit', () => {
+    // Aurora is about 9 miles from downtown Denver; a 30-minute limit reaches ~26 miles.
+    expect(commuteJobFor([slc, denver], { lat: 39.7294, lng: -104.8319 })).toBe(denver);
+  });
+
+  it('leaves out jobs too far away to commute to', () => {
+    // Colorado Springs is about 60 miles from downtown Denver.
+    expect(commuteJobFor([denver, slc], { lat: 38.8339, lng: -104.8214 })).toBeNull();
+    expect(commuteJobFor([denver], {})).toBeNull();
   });
 });

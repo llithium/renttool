@@ -9,15 +9,34 @@ export interface SearchLink {
   url: string;
   prefiltered: boolean;
   capDescription?: string;
+  /** Set when the link also limits listings to a drive to a job. */
+  commuteDescription?: string;
 }
 
-/** Build apartment-search links and describe which providers support a rent cap. */
+/** A drive limit to a job, which Zillow can filter listings by. */
+export interface ListingCommute {
+  /** The job address, shown in Zillow's commute filter. */
+  label: string;
+  lat: number;
+  lng: number;
+  /** Longest drive, in minutes. */
+  maximum: number;
+  /** Time the drive at rush hour rather than off-peak. */
+  rushHour: boolean;
+}
+
+/**
+ * Build apartment-search links and describe which providers support a rent cap.
+ * With no rent target the sites open to the whole city; a commute still
+ * narrows Zillow to homes within that drive of the job.
+ */
 export function buildSearchLinks(
   city: { city: string; state: string },
-  rentTarget: number,
-  housing: HousingChoice = '1br'
+  rentTarget: number | null,
+  housing: HousingChoice = '1br',
+  commute: ListingCommute | null = null
 ): SearchLink[] {
-  const maxRent = housingSearchBudget(rentTarget, housing);
+  const maxRent = rentTarget == null ? null : housingSearchBudget(rentTarget, housing);
   const parts = {
     city: city.city,
     state: city.state.toUpperCase(),
@@ -27,35 +46,55 @@ export function buildSearchLinks(
       .replace(/^-|-$/g, ''),
     st: city.state.toLowerCase()
   };
-  const capped = Math.floor(maxRent / 100) * 100;
+  const capped = maxRent == null ? 0 : Math.floor(maxRent / 100) * 100;
+  const beds = housing === '1br' ? 1 : 2;
+  const zillowCity = `https://www.zillow.com/${parts.slug}-${parts.st}/rentals/`;
 
-  const zState = {
-    usersSearchTerm: `${parts.city}, ${parts.state}`,
-    filterState: {
-      fr: { value: true },
-      fsba: { value: false },
-      fsbo: { value: false },
-      nc: { value: false },
-      cmsn: { value: false },
-      auc: { value: false },
-      fore: { value: false },
-      beds: { min: housing === '1br' ? 1 : 2, max: housing === '1br' ? 1 : 2 },
-      mp: { min: null, max: Math.round(maxRent) }
-    },
-    isListVisible: true
-  };
+  // Zillow reads its whole search from this one JSON parameter. The commute
+  // fields (comDest, comMax, comTime, commuteLat/Lng) are the ones its own
+  // commute filter writes; it takes any minute limit, not just its 15-60 menu.
+  const zState =
+    maxRent == null && !commute
+      ? null
+      : {
+          usersSearchTerm: `${parts.city}, ${parts.state}`,
+          filterState: {
+            fr: { value: true },
+            fsba: { value: false },
+            fsbo: { value: false },
+            nc: { value: false },
+            cmsn: { value: false },
+            auc: { value: false },
+            fore: { value: false },
+            ...(maxRent == null
+              ? {}
+              : { beds: { min: beds, max: beds }, mp: { min: null, max: Math.round(maxRent) } }),
+            ...(commute
+              ? {
+                  comDest: { value: commute.label },
+                  comMax: { value: commute.maximum },
+                  comTime: { value: commute.rushHour ? 'rushHour' : 'offPeak' }
+                }
+              : {})
+          },
+          isListVisible: true,
+          ...(commute ? { commuteLat: commute.lat, commuteLng: commute.lng } : {})
+        };
 
   return [
     {
       provider: 'zillow',
       providerName: 'Zillow',
-      capDescription: `under ${money(maxRent)}`,
-      url: `https://www.zillow.com/${parts.slug}-${parts.st}/rentals/?searchQueryState=${encodeURIComponent(
-        JSON.stringify(zState)
-      )}`,
-      prefiltered: true
+      capDescription: maxRent == null ? undefined : `under ${money(maxRent)}`,
+      commuteDescription: commute
+        ? `${commute.maximum}-minute ${commute.rushHour ? 'rush-hour' : 'off-peak'} drive`
+        : undefined,
+      url: zState
+        ? `${zillowCity}?searchQueryState=${encodeURIComponent(JSON.stringify(zState))}`
+        : zillowCity,
+      prefiltered: zState != null
     },
-    capped >= 500
+    maxRent != null && capped >= 500
       ? {
           provider: 'apartments',
           providerName: 'Apartments.com',

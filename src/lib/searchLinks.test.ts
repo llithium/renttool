@@ -38,4 +38,49 @@ describe('buildSearchLinks', () => {
     expect(apartments.capDescription).toBe('under $2,500');
     expect(apartments.url).toContain('under-2500');
   });
+
+  it('opens every site to the whole city without a rent target', () => {
+    const links = buildSearchLinks(tampa, null);
+    expect(links.find((link) => link.provider === 'zillow')!.url).toBe(
+      'https://www.zillow.com/tampa-fl/rentals/'
+    );
+    expect(links.every((link) => !link.prefiltered && !link.capDescription)).toBe(true);
+  });
+
+  const job = {
+    label: '1801 California Street, Denver, Colorado, 80202',
+    lat: 39.74792,
+    lng: -104.98921,
+    maximum: 45,
+    rushHour: true
+  };
+  const zillowState = (url: string) =>
+    JSON.parse(new URL(url).searchParams.get('searchQueryState')!);
+
+  it("adds a job's drive limit to Zillow's commute filter", () => {
+    const zillow = buildSearchLinks({ city: 'Aurora', state: 'CO' }, 1500, '1br', job)[0];
+    const state = zillowState(zillow.url);
+    expect(state.filterState).toMatchObject({
+      mp: { max: 1500 },
+      comDest: { value: job.label },
+      comMax: { value: 45 },
+      comTime: { value: 'rushHour' }
+    });
+    expect(state).toMatchObject({ commuteLat: job.lat, commuteLng: job.lng });
+    expect(zillow.commuteDescription).toBe('45-minute rush-hour drive');
+  });
+
+  it('times a no-traffic commute off-peak and keeps it without a rent target', () => {
+    const zillow = buildSearchLinks(tampa, null, '1br', { ...job, rushHour: false })[0];
+    const { filterState } = zillowState(zillow.url);
+    expect(filterState.comTime).toEqual({ value: 'offPeak' });
+    expect(filterState.mp).toBeUndefined();
+    expect(filterState.beds).toBeUndefined();
+    expect(zillow.capDescription).toBeUndefined();
+  });
+
+  it('leaves the other sites without a commute', () => {
+    const links = buildSearchLinks(tampa, 1500, '1br', job);
+    expect(links.slice(1).every((link) => !link.commuteDescription)).toBe(true);
+  });
 });

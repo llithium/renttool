@@ -307,7 +307,7 @@
     <p class="text-meta text-muted">
       City-center driving estimates, without live traffic.
       {mode === 'nearby'
-        ? 'This filters only the nearby list, not the map or listing sites.'
+        ? 'This filters the nearby list and the Zillow link, which uses Zillow’s own drive times. The map and other listing sites aren’t filtered.'
         : 'All comparison entries stay visible, including those over your time limit.'}
       Saved for this city in this browser.
     </p>
