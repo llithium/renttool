@@ -283,6 +283,26 @@ test('builds a postcard rack, ranks it, edits an offer, and removes a city', asy
   await expect(page.getByTestId('rack-card')).toHaveCount(1);
 });
 
+test('keeps a removed city out of the comparison after a reload', async ({ page }) => {
+  // Opening Compare from a city with nothing compared starts with that city.
+  await page.goto(SLC_URL);
+  await hydrated(page);
+  await page.getByRole('link', { name: 'Compare', exact: true }).click();
+  await expect(page).toHaveURL(/\/compare/);
+  await hydrated(page);
+  const city = page.getByRole('article', { name: SLC });
+  await expect(city).toBeVisible();
+
+  await city.getByRole('button', { name: `Remove ${SLC}` }).click();
+  await expect(page.getByTestId('rack-card')).toHaveCount(0);
+  await expect(page).not.toHaveURL(/compare=/);
+
+  await page.reload();
+  await hydrated(page);
+  await expect(page.getByText('Nothing to compare yet.')).toBeVisible();
+  await expect(page.getByTestId('rack-card')).toHaveCount(0);
+});
+
 test('keeps a comparison to eight cities', async ({ page }) => {
   const search = new URLSearchParams({ salary: '70000' });
   for (const name of [
