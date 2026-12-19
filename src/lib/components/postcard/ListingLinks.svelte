@@ -1,35 +1,33 @@
 <script lang="ts">
   import type { City } from '$lib/types';
   import type { HousingChoice } from '$lib/planning';
-  import { jobTitle, type SavedJob } from '$lib/jobs';
-  import { buildSearchLinks, type SearchLink } from '$lib/searchLinks';
+  import { buildSearchLinks, type ListingCommute, type SearchLink } from '$lib/searchLinks';
 
   let {
     city,
     ceiling,
     housing,
-    job = null
+    commute = null
   }: {
     city: City;
     ceiling: number | null;
     housing: HousingChoice;
-    /** A saved job this city is a commute to; Zillow then keeps to homes within its drive. */
-    job?: SavedJob | null;
+    /** A drive to keep Zillow within, and `to`, where it goes ("your Denver job"). */
+    commute?: { commute: ListingCommute; to: string } | null;
   } = $props();
 
-  let links = $derived(buildSearchLinks(city, ceiling, housing, job));
-  let commuteNote = $derived.by(() => {
-    if (!job) return '';
-    const title = jobTitle(job);
-    const where = job.name || job.place ? `your ${title}` : title;
-    return ` Zillow also keeps to homes within a ${job.maximum}-minute ${job.rushHour ? 'rush-hour' : 'off-peak'} drive of ${where}.`;
-  });
+  let links = $derived(buildSearchLinks(city, ceiling, housing, commute?.commute ?? null));
+  let commuteNote = $derived(
+    commute
+      ? ` Zillow also keeps to homes within a ${commute.commute.maximum}-minute ${commute.commute.rushHour ? 'rush-hour' : 'off-peak'} drive of ${commute.to}.`
+      : ''
+  );
 
   function linkText(link: SearchLink): string {
     return [
       link.providerName,
       link.capDescription,
-      link.commuteDescription && job ? `${job.maximum} min to work` : undefined
+      link.commuteDescription && commute ? `${commute.commute.maximum}-min drive` : undefined
     ]
       .filter(Boolean)
       .join(', ');

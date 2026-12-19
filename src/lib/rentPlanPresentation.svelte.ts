@@ -1,4 +1,5 @@
 import type { CommuteSettings } from '$lib/commute';
+import type { ListingCommute } from '$lib/searchLinks';
 import { computeBudget } from '$lib/budget';
 import { RentPlanWorkspace, type ComparisonResult } from '$lib/appState.svelte';
 import { MAX_COMPARISON_ENTRIES, type ComparisonEntry } from '$lib/compare/comparisonSet.svelte';
@@ -6,6 +7,7 @@ import type { Budget, City, CitySuggestion, NearbyPlace } from '$lib/types';
 import { computeSpendingRoom, rentCeiling, type PlanningOptions } from '$lib/planning';
 import {
   commuteJobFor,
+  jobTitle,
   MAX_SAVED_JOBS,
   sameJobLocation,
   type SavedJob,
@@ -227,6 +229,38 @@ export class RentPlanPresentation {
   /** The saved job a city is a commute to: the one it's filed under, else the nearest in range. */
   commuteJob(city: { name: string; lat?: number; lng?: number }): SavedJob | null {
     return commuteJobFor(this.workspace.jobs, city, this.comparisonJob(city.name));
+  }
+
+  /**
+   * The drive to hand listing sites for a city: the commute destination entered
+   * on its own page, else a saved job it's a commute to. `to` names where.
+   */
+  listingCommute(city: {
+    name: string;
+    lat?: number;
+    lng?: number;
+  }): { commute: ListingCommute; to: string } | null {
+    const own = this.commuteForCity(city.name);
+    if (own.destination) {
+      // The city page times drives without traffic, so Zillow gets off-peak too.
+      return {
+        commute: { ...own.destination, maximum: own.maximum, rushHour: false },
+        to: own.destination.label.split(',')[0].trim() || own.destination.label
+      };
+    }
+    const job = this.commuteJob(city);
+    if (!job) return null;
+    const title = jobTitle(job);
+    return {
+      commute: {
+        label: job.label,
+        lat: job.lat,
+        lng: job.lng,
+        maximum: job.maximum,
+        rushHour: job.rushHour
+      },
+      to: job.name || job.place ? `your ${title}` : title
+    };
   }
 
   clearComparison(): void {

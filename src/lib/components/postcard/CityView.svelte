@@ -129,7 +129,7 @@
     {city}
     ceiling={presentation.rentTarget}
     housing={presentation.options.housing}
-    job={presentation.commuteJob(city)}
+    commute={presentation.listingCommute(city)}
   />
 
   {#if presentation.budget}
