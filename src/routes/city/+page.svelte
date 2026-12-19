@@ -14,11 +14,6 @@
   });
 
   let selected = $derived(plan.activeCity);
-  let apartmentOpen = $state(false);
-
-  function revealLinkedSection() {
-    if (window.location.hash === '#apartment-check') apartmentOpen = true;
-  }
 
   // With no city in the link or the last session, the home page is where to start.
   $effect(() => {
@@ -29,7 +24,6 @@
   });
 
   onMount(() => {
-    revealLinkedSection();
     const teardown = urlSync.start(page.url.searchParams, () => salary.reseed(plan.salary));
     return () => {
       plan.flushPersistence();
@@ -53,11 +47,9 @@
   <meta property="og:image" content="/renttool-icon.png" />
 </svelte:head>
 
-<svelte:window onhashchange={revealLinkedSection} />
-
 <main id="main-content" tabindex="-1" data-hydrated={urlSync.hydrated ? 'true' : 'false'}>
   {#if urlSync.hydrated && selected}
-    <CityView presentation={plan} city={selected} {salary} bind:apartmentOpen />
+    <CityView presentation={plan} city={selected} {salary} />
   {:else}
     <div class="pc-wrap" aria-busy="true" aria-label="Loading your rent plan">
       <div class="pc-loading pc-card"></div>

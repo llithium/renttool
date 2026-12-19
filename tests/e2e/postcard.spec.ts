@@ -132,7 +132,7 @@ test('falls back to the ridgeline when a photo fails to load', async ({ page }) 
 test('segmented pills hug their buttons, even inside a stretching layout', async ({ page }) => {
   await page.goto(SLC_URL);
   await hydrated(page);
-  const pill = page.getByRole('group', { name: 'Housing' });
+  const pill = page.getByRole('group', { name: 'Housing', exact: true });
   await expect(pill).toBeVisible();
   const gap = await pill.evaluate((el) => {
     const buttons = [...el.children].reduce((sum, b) => sum + b.getBoundingClientRect().width, 0);
@@ -260,6 +260,24 @@ test('tightens the ceiling with personal costs', async ({ page }) => {
   await expect(page.getByTestId('rent-ceiling')).toHaveText('$1,450');
 });
 
+test('checks an actual apartment, starting from just the rent', async ({ page }) => {
+  await page.goto(SLC_URL);
+  await hydrated(page);
+  const check = page.locator('#apartment-check');
+  await expect(check.getByRole('heading', { name: 'Check an actual apartment' })).toBeVisible();
+  await expect(check.getByLabel('Quoted monthly rent')).toBeVisible();
+  await expect(check.getByLabel('Monthly utilities')).toHaveCount(0);
+  await expect(page.getByTestId('apartment-result')).toHaveCount(0);
+
+  await check.getByLabel('Quoted monthly rent').fill('1600');
+  await expect(check.getByLabel('Quoted monthly rent')).toBeFocused();
+  await expect(check.getByLabel('Monthly utilities')).toBeVisible();
+  await expect(check.getByLabel('Security deposit')).toBeVisible();
+  await expect(page.getByTestId('apartment-result')).toContainText(
+    `${dollars(150)}/mo above your ${dollars(1450)} rent ceiling`
+  );
+});
+
 test('lists nearby towns nearest first against the ceiling and adds one to compare', async ({
   page
 }) => {
@@ -309,6 +327,14 @@ test('builds a postcard rack, ranks it, edits an offer, and removes a city', asy
   await expect(boise).toContainText(`of a ${dollars(1250)} ceiling`);
   await expect(page.getByTestId('salary-equivalence')).toContainText('needed');
   await expect(page.getByRole('table')).toContainText('Annual salary');
+
+  // Per-city take-home and expenses are edited in the table, not on the cards.
+  await expect(boise.locator('details')).toHaveCount(0);
+  await expect(boise.getByLabel('Expenses in Boise, ID')).toHaveCount(0);
+  await page.getByLabel('Expenses in Boise, ID').fill('400');
+  await expect(boise).toContainText('Left after costs');
+  await page.getByLabel('Actual take-home in Boise, ID').fill('4000');
+  await expect(boise).toContainText(dollars(4000));
 
   await boise.getByRole('button', { name: 'Remove Boise, ID' }).click();
   await expect(page.getByTestId('rack-card')).toHaveCount(1);
@@ -505,6 +531,22 @@ test('narrows nearby towns to a commute without putting the address in the link'
   await expect(section.getByRole('columnheader', { name: 'Drive' })).toBeVisible();
   await expect(section.locator('tbody')).toContainText('25 min');
   expect(page.url()).not.toContain('Temple');
+  // The drive limit sits in plain view, not behind a disclosure.
+  await expect(section.locator('details')).toHaveCount(0);
+  await expect(section).toContainText('City-center drive times, without live traffic.');
+  await expect(page.locator('#sources')).toContainText('Drive times: OSRM / FOSSGIS');
+
+  await section
+    .getByRole('group', { name: 'Longest drive' })
+    .getByRole('button', { name: '45 min' })
+    .click();
+  await expect(section).toContainText('within 45 minutes');
+  await expect(section.locator('tbody tr')).toHaveCount(2);
+  await section
+    .getByRole('group', { name: 'Longest drive' })
+    .getByRole('button', { name: '30 min' })
+    .click();
+  await expect(section.locator('tbody tr')).toHaveCount(1);
 
   const listings = page.locator('#listing-search');
   await expect(listings).toContainText(

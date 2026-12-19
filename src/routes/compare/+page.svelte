@@ -20,6 +20,7 @@
   import HousingToggle from '$lib/components/postcard/HousingToggle.svelte';
   import PlaceSearch from '$lib/components/postcard/PlaceSearch.svelte';
   import RackCard from '$lib/components/postcard/RackCard.svelte';
+  import MonthlyAmountInput from '$lib/components/ui/MonthlyAmountInput.svelte';
   import CostsSection from '$lib/components/postcard/CostsSection.svelte';
   import SiteFooter from '$lib/components/postcard/SiteFooter.svelte';
   import JobCard from '$lib/components/postcard/JobCard.svelte';
@@ -156,6 +157,7 @@
       .replaceAll('1BR', '1-bed')
       .replaceAll('2BR', '2-bed')
       .replace(/^Est\. /, 'Estimated ');
+  const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
   let tableMetrics = $derived([...analysis.affordabilityMetrics, ...analysis.cityContextMetrics]);
 
   function hrefFor(name: string): string {
@@ -297,8 +299,6 @@
         leadLabel={leaders.has(view.city.name) ? criterionLabel(criterion, housing) : null}
         href={hrefFor(view.city.name)}
         onremove={() => remove(view.city.name)}
-        onexpenses={(value) => plan.setComparisonExpenses(view.city.name, value)}
-        ontakehome={(value) => plan.setComparisonActualTakeHome(view.city.name, value)}
       />
     {/snippet}
 
@@ -503,7 +503,10 @@
 
       <section class="pc-section" aria-labelledby="comparison-breakdown">
         <h2 id="comparison-breakdown" class="pc-h2">Everything, line by line</h2>
-        <p class="pc-lede">The best value in each row is marked.</p>
+        <p class="pc-lede">
+          The best value in each row is marked. Type a city’s actual take-home or its own expenses
+          to replace the estimate there; blank uses the estimate and your usual expenses.
+        </p>
         {#if analysis.qualification}<p class="pc-lede">{analysis.qualification}</p>{/if}
         <!-- Scrollable on phones, so keyboard users need to reach it. -->
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -538,6 +541,40 @@
                     >
                   {/each}
                 </tr>
+                {#if metric.key === 'takehome'}
+                  <tr data-testid="actual-take-home-row">
+                    <th scope="row">Actual take-home, if you know it</th>
+                    {#each analysis.entries as view (view.city.name)}
+                      <td class="pc-cmp-edit"
+                        ><MonthlyAmountInput
+                          id={`take-home-${slug(view.city.name)}`}
+                          label={`Actual take-home in ${view.city.name}`}
+                          hideLabel
+                          monthly={false}
+                          value={view.actualTakeHomeMonthly ?? null}
+                          onchange={(value) =>
+                            plan.setComparisonActualTakeHome(view.city.name, value)}
+                        /></td
+                      >
+                    {/each}
+                  </tr>
+                  <tr data-testid="expenses-here-row">
+                    <th scope="row">Expenses here</th>
+                    {#each analysis.entries as view (view.city.name)}
+                      <td class="pc-cmp-edit"
+                        ><MonthlyAmountInput
+                          id={`expenses-${slug(view.city.name)}`}
+                          label={`Expenses in ${view.city.name}`}
+                          hideLabel
+                          monthly={false}
+                          placeholder={String(plan.options.monthlyExpenses || 0)}
+                          value={view.monthlyExpenses ?? null}
+                          onchange={(value) => plan.setComparisonExpenses(view.city.name, value)}
+                        /></td
+                      >
+                    {/each}
+                  </tr>
+                {/if}
               {/each}
             </tbody>
           </table>
@@ -821,6 +858,13 @@
     color: var(--muted);
     font-size: 0.8125rem;
     font-weight: 500;
+  }
+  td.pc-cmp-edit {
+    padding-top: 0.375rem;
+    padding-bottom: 0.375rem;
+  }
+  td.pc-cmp-edit :global(input) {
+    text-align: right;
   }
   tbody th {
     color: var(--muted);
