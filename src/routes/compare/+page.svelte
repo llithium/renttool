@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
+  import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
   import {
     analyzeComparison,
@@ -193,13 +194,22 @@
     message = `${name} removed.`;
   }
 
+  // Opening Compare from a city with nothing compared yet starts with that city.
+  // Only on the way in from another page: a reload, a bookmark or Back shows
+  // the comparison the link holds, so a city you removed stays removed.
+  afterNavigate((navigation) => {
+    if (!navigation.from || navigation.type === 'popstate') return;
+    if (navigation.from.url.pathname === navigation.to?.url.pathname) return;
+    if (plan.comparisonCities.length || !plan.activeCity) return;
+    plan.addComparison(plan.activeCity.name);
+    salaries.sync(plan.comparisonEntries);
+  });
+
   onMount(() => {
     const stopAreas = () => areas.stop();
     const teardown = urlSync.start(page.url.searchParams, () =>
       salaries.sync(plan.comparisonEntries)
     );
-    if (!plan.comparisonCities.length && plan.activeCity)
-      void plan.addComparison(plan.activeCity.name);
     salaries.sync(plan.comparisonEntries);
     hydrated = true;
     return () => {
