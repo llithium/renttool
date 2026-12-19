@@ -7,7 +7,8 @@
     onchange,
     placeholder = 'Optional',
     hint,
-    monthly = true
+    monthly = true,
+    hideLabel = false
   }: {
     id: string;
     label: string;
@@ -16,6 +17,8 @@
     placeholder?: string;
     hint?: string;
     monthly?: boolean;
+    /** For a field whose row or column already names it, such as a table cell. */
+    hideLabel?: boolean;
   } = $props();
   let error = $state('');
   function input(event: Event) {
@@ -32,7 +35,7 @@
 </script>
 
 <div>
-  <label for={id} class="mb-2 block text-label text-muted">{label}</label>
+  <label for={id} class={hideLabel ? 'sr-only' : 'mb-2 block text-label text-muted'}>{label}</label>
   <div
     class="flex min-h-11 items-center gap-2 rounded-lg border border-line-strong bg-card px-3 focus-within:border-accent focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent"
   >

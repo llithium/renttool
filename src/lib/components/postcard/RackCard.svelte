@@ -5,7 +5,6 @@
   import { money } from '$lib/format';
   import { housingWords, readRent } from '$lib/postcard';
   import type { HousingChoice } from '$lib/planning';
-  import MonthlyAmountInput from '$lib/components/ui/MonthlyAmountInput.svelte';
   import CityFront from './CityFront.svelte';
   import Stamp from './Stamp.svelte';
 
@@ -20,9 +19,7 @@
     jobTitle = null,
     hasCosts,
     href,
-    onremove,
-    onexpenses,
-    ontakehome
+    onremove
   }: {
     city: City;
     entry: ViewEntry;
@@ -36,8 +33,6 @@
     hasCosts: boolean;
     href: string;
     onremove: () => void;
-    onexpenses: (value: number | null) => void;
-    ontakehome: (value: number | null) => void;
   } = $props();
 
   const id = $props.id();
@@ -118,23 +113,6 @@
         <dd>{money(left)}</dd>
       </div>
     </dl>
-    <details class="pc-rack-more">
-      <summary>Pay and costs for this city</summary>
-      <MonthlyAmountInput
-        id={`${id}-take-home`}
-        label="Actual take-home"
-        value={entry.actualTakeHomeMonthly ?? null}
-        onchange={ontakehome}
-        hint="Blank uses estimated taxes."
-      />
-      <MonthlyAmountInput
-        id={`${id}-expenses`}
-        label="Expenses here"
-        value={entry.monthlyExpenses ?? null}
-        onchange={onexpenses}
-        hint="Blank uses your usual expenses."
-      />
-    </details>
     <div class="pc-rack-acts">
       <a {href}>City page</a>
       <button type="button" onclick={onremove} aria-label={`Remove ${city.name}`}>Remove</button>
@@ -277,29 +255,12 @@
     font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
-  .pc-rack-more {
-    width: 100%;
-    margin-top: 0.75rem;
-    text-align: left;
-  }
-  .pc-rack-more summary {
-    display: flex;
-    min-height: 2.75rem;
-    align-items: center;
-    color: var(--muted);
-    font-size: 0.8125rem;
-    cursor: pointer;
-  }
-  .pc-rack-more[open] {
-    display: grid;
-    gap: 0.75rem;
-  }
   .pc-rack-acts {
     display: flex;
     width: 100%;
     gap: 0.5rem;
     margin-top: auto;
-    padding-top: 0.75rem;
+    padding-top: 1.25rem;
   }
   .pc-rack-acts a,
   .pc-rack-acts button {

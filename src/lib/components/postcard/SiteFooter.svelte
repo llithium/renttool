@@ -56,7 +56,8 @@
     max-width: 80ch;
     margin: 0;
   }
-  .pc-foot a {
+  /* Global so links passed in from a page get the same look. */
+  .pc-foot :global(a) {
     color: var(--navy);
     text-decoration: underline;
     text-underline-offset: 2px;

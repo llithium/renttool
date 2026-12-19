@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
-  import Select from '$lib/components/ui/Select.svelte';
   import type { CitySuggestion } from '$lib/types';
   import type { RentPlanPresentation } from '$lib/rentPlanPresentation.svelte';
   import { requestCommute } from '$lib/commuteRouting';
@@ -41,10 +40,6 @@
   let minutes = $state<Record<string, number | null> | null>(null);
   let retry = $state(0);
   let searchController: AbortController | undefined;
-  const options = COMMUTE_LIMITS.map((value) => ({
-    value: String(value),
-    label: `${value} minutes`
-  }));
   let filter = $derived(minutes ? { minutes, maximum: Number(maximum) } : null);
   let matchCount = $derived(places.filter((place) => matchesCommute(place.label, filter)).length);
   let unknownCount = $derived(
@@ -233,21 +228,6 @@
       {/each}
     </ul>
   {/if}
-  <details class="mt-2">
-    <summary class="min-h-10 cursor-pointer py-2 text-sm font-semibold text-accent"
-      >Show commute filters</summary
-    >
-    <div class="mt-2 max-w-xs">
-      <Select
-        id={`${id}-maximum`}
-        label="Maximum drive time"
-        value={maximum}
-        {options}
-        onchange={(value) =>
-          presentation.setCommute({ ...settings, maximum: Number(value) }, cityName)}
-      />
-    </div>
-  </details>
   {#if destination}
     <div class="mt-2 flex items-start justify-between gap-3">
       <p class="text-sm text-ink">Driving to <strong>{destination.label}</strong></p>
@@ -262,6 +242,19 @@
       >
     </div>
   {/if}
+  <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+    <span class="text-sm font-semibold text-muted" id={`${id}-maximum-label`}>Longest drive</span>
+    <div class="pc-seg" data-commute-limit role="group" aria-labelledby={`${id}-maximum-label`}>
+      {#each COMMUTE_LIMITS as value (value)}
+        <button
+          type="button"
+          aria-pressed={Number(maximum) === value}
+          onclick={() => presentation.setCommute({ ...settings, maximum: value }, cityName)}
+          >{value} min</button
+        >
+      {/each}
+    </div>
+  </div>
   <div aria-live="polite" class="text-sm text-muted">
     {#if routing}<p class="mt-2">
         Calculating driving times…{mode === 'nearby' ? ' Nearby cities are not filtered yet.' : ''}
@@ -300,37 +293,23 @@
         </p>{/if}
     {/if}
   </div>
-  <details class="mt-1">
-    <summary class="min-h-10 cursor-pointer py-2 text-meta text-muted"
-      >About commute estimates</summary
-    >
-    <p class="text-meta text-muted">
-      City-center driving estimates, without live traffic.
-      {mode === 'nearby'
-        ? 'This filters the nearby list and the Zillow link, which uses Zillow’s own drive times. The map and other listing sites aren’t filtered.'
-        : 'All comparison entries stay visible, including those over your time limit.'}
-      Saved for this city in this browser.
-    </p>
-    <p class="mt-1 text-meta text-muted">
-      Address search: Photon. Routes: <a
-        href="https://routing.openstreetmap.de/about.html"
-        target="_blank"
-        rel="noreferrer"
-        class="underline">OSRM / FOSSGIS</a
-      >. ©
-      <a
-        href="https://www.openstreetmap.org/copyright"
-        target="_blank"
-        rel="noreferrer"
-        class="underline">OpenStreetMap contributors</a
-      >
-      ·
-      <a
-        href="https://www.openstreetmap.org/fixthemap"
-        target="_blank"
-        rel="noreferrer"
-        class="underline">Fix the map</a
-      >
-    </p>
-  </details>
+  <p class="mt-2 text-meta text-muted">
+    City-center drive times, without live traffic.
+    {mode === 'nearby'
+      ? 'Filters this list and the Zillow link, not the map or other listing sites.'
+      : 'Cities over your limit stay in the comparison.'}
+  </p>
 </div>
+
+<style>
+  [data-commute-limit] {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  @media (max-width: 600px) {
+    [data-commute-limit] button {
+      padding: 0 0.625rem;
+      font-size: 0.8125rem;
+    }
+  }
+</style>

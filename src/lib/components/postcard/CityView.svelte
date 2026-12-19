@@ -20,13 +20,11 @@
   let {
     presentation,
     city,
-    salary,
-    apartmentOpen = $bindable(false)
+    salary
   }: {
     presentation: RentPlanPresentation;
     city: City;
     salary: SalaryFieldState;
-    apartmentOpen?: boolean;
   } = $props();
 
   let costsOpen = $state(false);
@@ -134,11 +132,22 @@
 
   {#if presentation.budget}
     {#key `${city.name}:${presentation.options.housing}`}
-      <ApartmentCheck {presentation} bind:open={apartmentOpen} />
+      <ApartmentCheck {presentation} />
     {/key}
   {/if}
 
-  <SiteFooter />
+  <SiteFooter>
+    Drive times:
+    <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener"
+      >OSRM / FOSSGIS</a
+    >
+    on OpenStreetMap data (©
+    <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener"
+      >OpenStreetMap contributors</a
+    >,
+    <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">fix the map</a
+    >). Address search: Photon.
+  </SiteFooter>
 </div>
 
 <style>

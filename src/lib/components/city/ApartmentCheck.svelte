@@ -4,10 +4,7 @@
   import MonthlyAmountInput from '$lib/components/ui/MonthlyAmountInput.svelte';
   import { money } from '$lib/format';
 
-  let {
-    presentation,
-    open = $bindable(false)
-  }: { presentation: RentPlanPresentation; open?: boolean } = $props();
+  let { presentation }: { presentation: RentPlanPresentation } = $props();
   let costs = $state<ApartmentCosts>({
     rent: null,
     utilities: null,
@@ -26,6 +23,8 @@
         )
       : null
   );
+  /** The other costs and the verdict wait until a number is entered. */
+  let started = $derived(Object.values(costs).some((value) => value != null));
   let ceiling = $derived(presentation.rentTarget ?? 0);
   const fields = [
     { key: 'rent', label: 'Quoted monthly rent' },
@@ -40,19 +39,17 @@
 <section
   id="apartment-check"
   tabindex="-1"
-  class="mt-6 scroll-mt-28 rounded-2xl border border-line bg-card p-5 shadow-card md:p-7"
+  class="pc-section scroll-mt-28"
   aria-labelledby="apartment-heading"
 >
-  <details bind:open>
-    <summary id="apartment-heading" class="min-h-11 cursor-pointer py-2 text-title"
-      >Check an actual apartment</summary
-    >
-    <p class="mt-2 max-w-2xl text-sm text-muted">
-      Enter your share of each cost. Exclude these amounts from recurring expenses to avoid counting
-      them twice. This check stays separate from citywide rent estimates.
-    </p>
-    {#if result}
-      <dl data-apartment-glance aria-label="Apartment cost summary">
+  <h2 id="apartment-heading" class="pc-h2">Check an actual apartment</h2>
+  <p class="pc-lede">
+    Found a place? Enter its rent to see whether it fits. This check stays separate from citywide
+    rent estimates.
+  </p>
+  <div class="pc-panel p-5 md:p-7">
+    {#if result && started}
+      <dl data-apartment-glance class="mb-5" aria-label="Apartment cost summary">
         <div>
           <dt>Monthly housing</dt>
           <dd>{money(result.monthly)}<span>/mo</span></dd>
@@ -63,12 +60,12 @@
         </div>
       </dl>
     {/if}
-    <div class="mt-5 grid items-start gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+    <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
       <div data-apartment-fields class="grid gap-6">
         <fieldset class="min-w-0">
-          <legend class="mb-3 text-title">Monthly housing</legend>
+          <legend class={started ? 'mb-3 text-title' : 'sr-only'}>Monthly housing</legend>
           <div class="grid gap-4 min-[360px]:grid-cols-2">
-            {#each fields.slice(0, 4) as field (field.key)}
+            {#each fields.slice(0, started ? 4 : 1) as field (field.key)}
               <MonthlyAmountInput
                 id={`apartment-${field.key}`}
                 label={field.label}
@@ -78,24 +75,30 @@
               />
             {/each}
           </div>
+          {#if started}
+            <p class="mt-3 text-meta text-muted">
+              Enter your share of each cost, and leave these out of your recurring expenses so they
+              aren’t counted twice.
+            </p>
+          {/if}
         </fieldset>
-        <fieldset class="min-w-0 border-t border-line pt-4">
-          <legend class="pr-3 text-title">One-time move-in costs</legend>
-          <div class="grid gap-4 min-[360px]:grid-cols-2">
-            {#each fields.slice(4) as field (field.key)}
-              <MonthlyAmountInput
-                id={`apartment-${field.key}`}
-                label={field.label}
-                monthly={false}
-                value={costs[field.key]}
-                onchange={(value) => (costs = { ...costs, [field.key]: value })}
-                placeholder="0"
-              />
-            {/each}
-          </div>
-        </fieldset>
+        {#if started}<fieldset class="min-w-0 border-t border-line pt-4">
+            <legend class="pr-3 text-title">One-time move-in costs</legend>
+            <div class="grid gap-4 min-[360px]:grid-cols-2">
+              {#each fields.slice(4) as field (field.key)}
+                <MonthlyAmountInput
+                  id={`apartment-${field.key}`}
+                  label={field.label}
+                  monthly={false}
+                  value={costs[field.key]}
+                  onchange={(value) => (costs = { ...costs, [field.key]: value })}
+                  placeholder="0"
+                />
+              {/each}
+            </div>
+          </fieldset>{/if}
       </div>
-      {#if result}
+      {#if result && started}
         <div class="rounded-xl bg-card-2 p-5" data-testid="apartment-result">
           <p
             class="font-semibold {result.withinCeiling && result.afterBuffer >= 0
@@ -156,7 +159,7 @@
         </div>
       {/if}
     </div>
-  </details>
+  </div>
 </section>
 
 <style>
@@ -171,7 +174,6 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1rem;
-    margin-top: 1rem;
     padding: 0.875rem 1rem;
     border: 1px solid var(--line);
     border-radius: 0.875rem;
