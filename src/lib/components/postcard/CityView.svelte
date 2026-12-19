@@ -125,7 +125,12 @@
     articleUrl={story?.url ?? null}
   />
 
-  <ListingLinks {city} ceiling={presentation.rentTarget} housing={presentation.options.housing} />
+  <ListingLinks
+    {city}
+    ceiling={presentation.rentTarget}
+    housing={presentation.options.housing}
+    job={presentation.commuteJob(city)}
+  />
 
   {#if presentation.budget}
     {#key `${city.name}:${presentation.options.housing}`}

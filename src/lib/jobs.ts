@@ -1,4 +1,11 @@
-import { COMMUTE_LIMITS, isLocation, roundCoordinate, writeCommuteSearch } from './commute';
+import {
+  COMMUTE_LIMITS,
+  commuteSearchRadius,
+  isLocation,
+  roundCoordinate,
+  writeCommuteSearch
+} from './commute';
+import { haversineMiles } from './geo';
 import { normalizeSalary } from './salary';
 
 /**
@@ -120,6 +127,30 @@ export function jobTitle(
   if (job.name) return job.name;
   if (job.place) return `${job.place.replace(/,\s*[A-Z]{2}$/, '')} job`;
   return job.label.split(',')[0].trim() || 'Your job';
+}
+
+/**
+ * The saved job a place is a commute to: the job it's filed under, else the
+ * nearest saved job close enough that the place could be inside its drive limit.
+ */
+export function commuteJobFor(
+  jobs: readonly SavedJob[],
+  place: { lat?: number; lng?: number },
+  filed: SavedJob | null = null
+): SavedJob | null {
+  if (filed) return filed;
+  const { lat, lng } = place;
+  if (typeof lat !== 'number' || typeof lng !== 'number') return null;
+  let best: SavedJob | null = null;
+  let bestMiles = Infinity;
+  for (const job of jobs) {
+    const miles = haversineMiles(lat, lng, job.lat, job.lng);
+    if (miles <= commuteSearchRadius(job.maximum) && miles < bestMiles) {
+      best = job;
+      bestMiles = miles;
+    }
+  }
+  return best;
 }
 
 /** One saved job as a compact link value. */

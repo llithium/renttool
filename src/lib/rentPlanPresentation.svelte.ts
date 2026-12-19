@@ -4,7 +4,13 @@ import { RentPlanWorkspace, type ComparisonResult } from '$lib/appState.svelte';
 import { MAX_COMPARISON_ENTRIES, type ComparisonEntry } from '$lib/compare/comparisonSet.svelte';
 import type { Budget, City, CitySuggestion, NearbyPlace } from '$lib/types';
 import { computeSpendingRoom, rentCeiling, type PlanningOptions } from '$lib/planning';
-import { MAX_SAVED_JOBS, sameJobLocation, type SavedJob, type SavedJobInput } from '$lib/jobs';
+import {
+  commuteJobFor,
+  MAX_SAVED_JOBS,
+  sameJobLocation,
+  type SavedJob,
+  type SavedJobInput
+} from '$lib/jobs';
 import { cityIdentity } from '$lib/cityIdentity';
 
 /**
@@ -216,6 +222,11 @@ export class RentPlanPresentation {
       (item) => cityIdentity(item.city.name) === key
     );
     return this.workspace.jobById(entry?.jobId);
+  }
+
+  /** The saved job a city is a commute to: the one it's filed under, else the nearest in range. */
+  commuteJob(city: { name: string; lat?: number; lng?: number }): SavedJob | null {
+    return commuteJobFor(this.workspace.jobs, city, this.comparisonJob(city.name));
   }
 
   clearComparison(): void {
