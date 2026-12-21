@@ -13,7 +13,7 @@ const config = {
       directives: {
         'default-src': ['self'],
         'script-src': ['self', ...__impeccableLiveDev],
-        'style-src': ['self', 'unsafe-inline', 'https://fonts.googleapis.com'],
+        'style-src': ['self', 'unsafe-inline'],
         'img-src': [
           'self',
           'data:',
@@ -23,7 +23,7 @@ const config = {
           'https://thumb.wikimedia.org'
         ],
         'connect-src': ['self', 'ws:', 'wss:', 'https://en.wikipedia.org', ...__impeccableLiveDev],
-        'font-src': ['self', 'https://fonts.gstatic.com'],
+        'font-src': ['self'],
         'object-src': ['none'],
         'base-uri': ['self'],
         'frame-ancestors': ['none'],

@@ -155,6 +155,9 @@ City pages use one optional photo per city from `src/lib/data/city-images.json`.
 the photo directly from Unsplash or Wikimedia. City names are not sent to an image-search API at
 runtime. Attribution appears wherever a photo is displayed; Wikimedia entries also include the
 image title, license link, and a notice that the photo is cropped for display.
+Each photo is offered in several widths (`cityImageSrcset`), so a small card never downloads the
+full-size file. Wikimedia only serves fixed thumbnail widths; if a size is missing, the page falls
+back to the address in the manifest.
 An optional `focusY` percentage in a manifest entry adjusts its vertical crop in all photo views.
 
 Run `bun run images:refresh` to fill missing entries from Wikimedia without an API key. The importer
