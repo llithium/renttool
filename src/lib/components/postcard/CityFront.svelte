@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { findCityImage } from '$lib/data/city-images';
+  import { cityImageSrcset, findCityImage } from '$lib/data/city-images';
   import { STATE_NAME } from '$lib/data/states';
   import { formatCoordinates, ridgePaths } from '$lib/postcard';
   import type { CityImage } from '$lib/types';
@@ -28,12 +28,24 @@
 
   let image = $derived<CityImage | null>(findCityImage(place.city, place.state));
   let failed = $state<string | null>(null);
+  let fullSizeOnly = $state<string | null>(null);
   let showPhoto = $derived(image != null && failed !== image.url);
+  let srcset = $derived(
+    image && fullSizeOnly !== image.url ? cityImageSrcset(image, variant === 'mini') : undefined
+  );
+
+  // A smaller size can be missing when the photo itself is fine, so fall back
+  // to the original before giving up on it.
+  function photoFailed() {
+    if (!image) return;
+    if (srcset) fullSizeOnly = image.url;
+    else failed = image.url;
+  }
 
   // An image that failed before hydration never fires onerror for us, so check
   // its state once it is in the page.
   function detectBroken(node: HTMLImageElement) {
-    if (node.complete && node.naturalWidth === 0) failed = node.getAttribute('src');
+    if (node.complete && node.naturalWidth === 0) photoFailed();
   }
   let stateName = $derived(STATE_NAME[place.state] ?? place.state);
   let coordinates = $derived(formatCoordinates(place.lat, place.lng));
@@ -54,12 +66,17 @@
 <div class="pc-front" data-variant={variant} data-photo={showPhoto ? 'true' : 'false'}>
   {#if showPhoto && image}
     <img
+      loading={variant === 'mini' ? 'lazy' : 'eager'}
+      fetchpriority={variant === 'mini' ? undefined : 'high'}
+      sizes={variant === 'mini'
+        ? '(max-width: 680px) 100vw, 27rem'
+        : '(max-width: 600px) 30rem, 56rem'}
+      {srcset}
       src={image.url}
       alt={image.alt}
-      loading={variant === 'hero' ? 'eager' : 'lazy'}
       decoding="async"
       style:object-position={image.focusY == null ? undefined : `50% ${image.focusY}%`}
-      onerror={() => (failed = image?.url ?? null)}
+      onerror={photoFailed}
       use:detectBroken
     />
   {:else}

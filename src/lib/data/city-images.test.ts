@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CITY_IMAGES, findCityImage } from './city-images';
+import { CITY_IMAGES, cityImageSrcset, findCityImage } from './city-images';
 
 describe('checked-in city images', () => {
   it('maps every manifest entry to its city identity', () => {
@@ -58,6 +58,41 @@ describe('checked-in city images', () => {
         expect(new URL(image.articleUrl).hostname).toBe('en.wikipedia.org');
         expect(image.width).toBeGreaterThanOrEqual(1000);
         expect(image.width / image.height).toBeGreaterThanOrEqual(1.3);
+      }
+    }
+  });
+});
+
+describe('city photo sizes', () => {
+  const widths = (srcset: string | undefined) =>
+    (srcset ?? '').split(', ').map((candidate) => Number(candidate.split(' ')[1]?.slice(0, -1)));
+
+  it('offers a small size of every photo to gallery cards', () => {
+    for (const [name, image] of Object.entries(CITY_IMAGES))
+      expect(widths(cityImageSrcset(image, true))[0], name).toBeLessThanOrEqual(500);
+  });
+
+  it('keeps the crop shape and the tracking id Unsplash requires', () => {
+    const image = Object.values(CITY_IMAGES).find((item) => item.source === 'unsplash')!;
+    const first = new URL(cityImageSrcset(image, true)!.split(' ')[0]);
+    expect(first.searchParams.get('w')).toBe('480');
+    expect(first.searchParams.get('h')).toBe('204');
+    expect(first.searchParams.get('ixid')).toBe(new URL(image.url).searchParams.get('ixid'));
+    expect(cityImageSrcset(image, false)).toBeUndefined();
+  });
+
+  it('asks Wikimedia only for sizes it serves, up to the size of the original', () => {
+    for (const [name, image] of Object.entries(CITY_IMAGES)) {
+      if (image.source !== 'wikimedia') continue;
+      const candidates = cityImageSrcset(image, false)!.split(', ');
+      expect(widths(candidates.join(', ')).at(-1), name).toBe(Math.min(image.width, 1920));
+      for (const candidate of candidates) {
+        const [url, width] = candidate.split(' ');
+        if (url === image.url) continue;
+        expect(url, name).toMatch(
+          /^https:\/\/thumb\.wikimedia\.org\/wikipedia\/commons\/thumb\/[0-9a-f]\/[0-9a-f]{2}\/[^/]+\/(500|960|1280|1920)px-[^/]+$/
+        );
+        expect(url, name).toContain(`/${width.slice(0, -1)}px-`);
       }
     }
   });

@@ -46,6 +46,18 @@ describe('CityCatalog', () => {
     expect(catalog.byName('Shared Town, ZZ')?.pop).toBeNull();
   });
 
+  it('finds every city by name after others are added and updated', () => {
+    const catalog = new CityCatalog();
+    catalog.ensurePlaceholder(suggestion('First Town, ZZ'));
+    const second = catalog.ensurePlaceholder(suggestion('Second Town, ZZ'));
+    catalog.addMissing([second, { ...second, name: 'Third Town, ZZ', city: 'Third Town' }]);
+    catalog.patch('first town, zz', { r1: 900 });
+
+    expect(catalog.byName('First Town, ZZ')?.r1).toBe(900);
+    expect(catalog.byName('Second Town, ZZ')).toBe(second);
+    for (const city of catalog.cities) expect(catalog.byName(city.name)).toBe(city);
+  });
+
   it('publishes one complete updated city to dependent comparison state', () => {
     const onUpdated = vi.fn();
     const catalog = new CityCatalog(onUpdated);

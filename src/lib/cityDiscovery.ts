@@ -109,6 +109,7 @@ export function discoverCities(
         : Math.abs(target - rent)
       : rent;
   };
+  // Score each match once; the comparator runs thousands of times per sort.
   return cities
     .filter((city) => {
       const rent = housingRent(city, housing);
@@ -122,7 +123,7 @@ export function discoverCities(
       if (population === '500k+' && people! < 500_000) return false;
       return true;
     })
-    .sort(
-      (a, b) => (score(a) ?? Infinity) - (score(b) ?? Infinity) || a.name.localeCompare(b.name)
-    );
+    .map((city) => ({ city, score: score(city) ?? Infinity }))
+    .sort((a, b) => a.score - b.score || a.city.name.localeCompare(b.city.name))
+    .map(({ city }) => city);
 }

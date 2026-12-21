@@ -114,17 +114,25 @@ export function restoreCity(value: unknown): City | null {
  * population, or rent metadata.
  */
 export class CityCatalog {
-  private citiesValue = $state<City[]>(cloneSeed());
+  // City records are replaced, never edited in place, so Svelte only needs to
+  // track the array itself. Deep reactivity would proxy all 600+ records.
+  private citiesValue = $state.raw<City[]>(cloneSeed());
+  /** Position of each city in `citiesValue`. Cities are never removed or reordered. */
+  private readonly positions = new Map<string, number>();
 
-  constructor(private readonly onUpdated: CityUpdated = () => undefined) {}
+  constructor(private readonly onUpdated: CityUpdated = () => undefined) {
+    this.citiesValue.forEach((city, index) => this.positions.set(cityIdentity(city.name), index));
+  }
 
   get cities(): City[] {
     return this.citiesValue;
   }
 
   byName(name: string): City | null {
-    const key = cityIdentity(name);
-    return this.citiesValue.find((city) => cityIdentity(city.name) === key) ?? null;
+    // Read the array first so callers re-run when any city changes.
+    const cities = this.citiesValue;
+    const position = this.positions.get(cityIdentity(name));
+    return position === undefined ? null : cities[position];
   }
 
   canonicalSuggestion(suggestion: PlanSuggestion): PlanSuggestion {
@@ -135,12 +143,13 @@ export class CityCatalog {
   }
 
   patch(name: string, patch: Partial<City>): City | null {
-    const key = cityIdentity(name);
-    this.citiesValue = this.citiesValue.map((city) =>
-      cityIdentity(city.name) === key ? { ...city, ...patch } : city
-    );
-    const updated = this.byName(name);
-    if (updated) this.onUpdated(updated);
+    const position = this.positions.get(cityIdentity(name));
+    if (position === undefined) return null;
+    const next = [...this.citiesValue];
+    const updated = { ...next[position], ...patch };
+    next[position] = updated;
+    this.citiesValue = next;
+    this.onUpdated(updated);
     return updated;
   }
 
@@ -199,23 +208,28 @@ export class CityCatalog {
       rentArea: suggestion.label,
       rentYear: ''
     };
-    this.citiesValue = [...this.citiesValue, city];
+    this.addMissing([city]);
     return city;
   }
 
   addMissing(cities: readonly City[]): void {
-    if (!cities.length) return;
-    const existing = new Set(this.citiesValue.map((city) => cityIdentity(city.name)));
-    const additions = cities.filter((city) => !existing.has(cityIdentity(city.name)));
-    if (additions.length) this.citiesValue = [...this.citiesValue, ...additions];
+    const next = [...this.citiesValue];
+    for (const city of cities) {
+      const key = cityIdentity(city.name);
+      if (this.positions.has(key)) continue;
+      this.positions.set(key, next.length);
+      next.push(city);
+    }
+    if (next.length > this.citiesValue.length) this.citiesValue = next;
   }
 
   referencedCustom(names: Iterable<string>): City[] {
-    const seedNames = new Set(SEED_CITIES.map((city) => cityIdentity(city.name)));
-    const referencedNames = new Set([...names].map(cityIdentity));
-    return this.citiesValue.filter(
-      (city) =>
-        !seedNames.has(cityIdentity(city.name)) && referencedNames.has(cityIdentity(city.name))
-    );
+    // Bundled cities come first, so anything past them is off-list.
+    const positions = new Set<number>();
+    for (const name of names) {
+      const position = this.positions.get(cityIdentity(name));
+      if (position !== undefined && position >= SEED_CITIES.length) positions.add(position);
+    }
+    return [...positions].sort((a, b) => a - b).map((position) => this.citiesValue[position]);
   }
 }

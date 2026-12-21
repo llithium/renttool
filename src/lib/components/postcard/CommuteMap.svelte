@@ -1,7 +1,7 @@
 <script lang="ts">
   import 'leaflet/dist/leaflet.css';
   import { onMount } from 'svelte';
-  import type { Map as LMap, LayerGroup } from 'leaflet';
+  import type { Map as LMap, LayerGroup, Marker } from 'leaflet';
   import type { CommuteDestination } from '$lib/commute';
   import type { MarkerState } from '$lib/map/markers';
 
@@ -37,11 +37,13 @@
   let ready = $state(false);
   let disposed = false;
   let framedKey = '';
+  let jobMarker: Marker | undefined;
+  let jobKey = '';
+  const markers = new Map<string, { marker: Marker; shown: string }>();
 
   function townHtml(town: CommuteMapTown) {
     const root = document.createElement('span');
     root.className = 'pc-cmap-pin';
-    root.dataset.state = town.state;
     const dot = document.createElement('i');
     dot.setAttribute('aria-hidden', 'true');
     const label = document.createElement('span');
@@ -50,47 +52,59 @@
     const name = document.createElement('b');
     name.textContent = town.city;
     const detail = document.createElement('span');
-    detail.textContent = `${town.minutes} min${town.rentText ? ` · ${town.rentText}` : ''}`;
+    detail.className = 'pc-cmap-detail';
     label.append(name, detail);
     root.append(dot, label);
     return root;
   }
 
-  function draw() {
-    if (!ready || !map || !layer) return;
-    layer.clearLayers();
-    const points: [number, number][] = [];
-    for (const town of towns) {
-      points.push([town.lat, town.lng]);
-      const marker = L.marker([town.lat, town.lng], {
-        icon: L.divIcon({
-          className: 'pc-cmap-icon',
-          html: townHtml(town),
-          iconSize: [20, 20],
-          iconAnchor: [10, 10]
-        }),
-        keyboard: true,
-        riseOnHover: true,
-        title: `${town.label}, ${town.minutes} minute drive, ${town.status}`
-      });
-      marker.on('click', () => onselect(town.label));
-      marker.addTo(layer);
-      const element = marker.getElement();
-      element?.setAttribute('role', 'button');
-      element?.setAttribute(
-        'aria-label',
-        `${town.label}: ${town.minutes} minute drive${town.rentText ? `, ${town.rentText}` : ''}, ${town.status}`
-      );
-      element?.addEventListener('keydown', (event) => {
-        if ((event as KeyboardEvent).key === ' ') {
-          event.preventDefault();
-          onselect(town.label);
-        }
-      });
-    }
+  function createMarker(town: CommuteMapTown, target: LayerGroup) {
+    const marker = L.marker([town.lat, town.lng], {
+      icon: L.divIcon({
+        className: 'pc-cmap-icon',
+        html: townHtml(town),
+        iconSize: [20, 20],
+        iconAnchor: [10, 10]
+      }),
+      keyboard: true,
+      riseOnHover: true
+    });
+    marker.on('click', () => onselect(town.label));
+    marker.addTo(target);
+    const element = marker.getElement();
+    element?.setAttribute('role', 'button');
+    element?.addEventListener('keydown', (event) => {
+      if ((event as KeyboardEvent).key === ' ') {
+        event.preventDefault();
+        onselect(town.label);
+      }
+    });
+    return marker;
+  }
+
+  /** Write what a pin says onto its element, which stays put while rents arrive. */
+  function present(town: CommuteMapTown, marker: Marker) {
+    const element = marker.getElement();
+    if (!element) return;
+    element.querySelector('.pc-cmap-pin')?.setAttribute('data-state', town.state);
+    const detail = element.querySelector('.pc-cmap-detail');
+    if (detail)
+      detail.textContent = `${town.minutes} min${town.rentText ? ` · ${town.rentText}` : ''}`;
+    element.setAttribute('title', `${town.label}, ${town.minutes} minute drive, ${town.status}`);
+    element.setAttribute(
+      'aria-label',
+      `${town.label}: ${town.minutes} minute drive${town.rentText ? `, ${town.rentText}` : ''}, ${town.status}`
+    );
+  }
+
+  function drawJob(target: LayerGroup) {
+    const key = job ? `${job.lat},${job.lng},${job.label}` : '';
+    if (key === jobKey) return;
+    jobKey = key;
+    jobMarker?.remove();
+    jobMarker = undefined;
     if (job) {
-      points.push([job.lat, job.lng]);
-      L.marker([job.lat, job.lng], {
+      jobMarker = L.marker([job.lat, job.lng], {
         title: `Job: ${job.label}`,
         alt: `Job: ${job.label}`,
         zIndexOffset: 2000,
@@ -101,8 +115,33 @@
           iconSize: [36, 44],
           iconAnchor: [18, 43]
         })
-      }).addTo(layer);
+      }).addTo(target);
     }
+  }
+
+  function draw() {
+    if (!ready || !map || !layer) return;
+    const points: [number, number][] = towns.map((town) => [town.lat, town.lng]);
+    if (job) points.push([job.lat, job.lng]);
+    const labels = new Set(towns.map((town) => town.label));
+    for (const [label, { marker }] of markers) {
+      if (labels.has(label)) continue;
+      marker.remove();
+      markers.delete(label);
+    }
+    for (const town of towns) {
+      let entry = markers.get(town.label);
+      if (!entry) {
+        entry = { marker: createMarker(town, layer), shown: '' };
+        markers.set(town.label, entry);
+      }
+      const shown = [town.lat, town.lng, town.minutes, town.state, town.rentText].join('|');
+      if (entry.shown === shown) continue;
+      entry.shown = shown;
+      entry.marker.setLatLng([town.lat, town.lng]);
+      present(town, entry.marker);
+    }
+    drawJob(layer);
     // Reframe only when the job or the set of towns changes, not when rents arrive.
     const key = `${job?.lat},${job?.lng}|${towns.map((town) => town.label).join(';')}`;
     if (key === framedKey) return;
