@@ -33,6 +33,7 @@ fmr = load_script("build_fmr_data", "build-fmr-data.py")
 updater = load_script("update_data", "update-data.py")
 state_tax = load_script("build_state_tax_data", "build-state-tax-data.py")
 profiles = load_script("build_place_profiles", "build-place-profiles.py")
+rent_spread = load_script("build_rent_spread", "build-rent-spread.py")
 rush_hour = load_script("build_rush_hour_data", "build-rush-hour-data.py")
 
 
@@ -493,6 +494,27 @@ class PlaceProfileBuilderTests(unittest.TestCase):
                     updater.refresh_profiles({"B, ZZ"}, {"meta": {"year": 2024}}, check=True)
                 updater.refresh_profiles({"B, ZZ"}, {"meta": {"year": 2024}}, check=False)
                 run.assert_called_once_with("scripts/build-place-profiles.py", "--year", "2024")
+
+
+class RentSpreadBuilderTests(unittest.TestCase):
+    def test_prices_each_place_as_its_own_page_does(self) -> None:
+        rents = rent_spread.place_rents(
+            [["Big", "AA", 0, 0, 9], ["Mid", "AA", 0, 0, 5], ["Tiny", "AA", 0, 0, 1], ["Tiny", "AA", 0, 0, 1]],
+            ["01", "01", "01", "02"],
+            {"Big, AA": {"r1": 1500, "r2": 1801}},
+            {"big|AA": [0] * 5 + [1, 1], "mid|AA": [0] * 5 + [1000, 1200], "tiny|AA": [0] * 5 + [None, None]},
+            {"01": [700, 800], "02": [1, 1]},
+            profiles.place_key,
+        )
+        self.assertEqual(
+            rents, {"big|AA": ("AA", 1500, 1801), "mid|AA": ("AA", 1000, 1200), "tiny|AA": ("AA", 700, 800)}
+        )
+        one_bed, two_bed = rent_spread.spread(rents)["AA"]
+        self.assertEqual((one_bed[0], sum(one_bed[1:]), len(one_bed) - 1), (28, 3, 33))
+        self.assertEqual(two_bed[0] + len(two_bed) - 2, 73)
+
+    def test_bundle_matches_the_bundled_rents(self) -> None:
+        self.assertEqual(json.loads(rent_spread.OUT.read_text(encoding="utf-8")), rent_spread.build())
 
 
 if __name__ == "__main__":

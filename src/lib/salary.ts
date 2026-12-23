@@ -1,4 +1,6 @@
 export const MAX_SALARY = 10_000_000;
+/** The offer the home page runs on until one is typed. */
+export const EXAMPLE_SALARY = 60_000;
 
 /** Round first, then validate the committed salary invariant. */
 export function normalizeSalary(value: unknown): number | null {

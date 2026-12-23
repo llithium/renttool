@@ -8,6 +8,8 @@
   import { computeBudget } from '$lib/budget';
   import { haversineMiles } from '$lib/geo';
   import { money } from '$lib/format';
+  import { sharePercent, shareWithin } from '$lib/rentSpread';
+  import { EXAMPLE_SALARY } from '$lib/salary';
   import { housingRent, rentCeiling } from '$lib/planning';
   import { jobTitle, writeJobSearch, type SavedJob } from '$lib/jobs';
   import { JobAreas, readJobArea, townInArea } from '$lib/jobArea.svelte';
@@ -53,7 +55,6 @@
     onopen: (suggestion: CitySuggestion) => void;
   } = $props();
 
-  const EXAMPLE_SALARY = 58_000;
   const [LOWEST, HIGHEST] = [15_000, 400_000];
   const MAX_ROWS = 12;
 
@@ -110,7 +111,12 @@
     });
   });
   let priced = $derived(countryPlaces.filter((place) => place.rent != null));
-  let under = $derived(priced.filter((place) => place.rent! <= place.ceiling).length);
+  // Costs of your own make the ceiling depend on take-home, which state tax changes.
+  let fitting = $derived(
+    shareWithin(housing, (state) =>
+      hasCosts ? rentCeiling(computeBudget(pay, state), options) : payCeiling
+    )
+  );
   let targetOffer = $derived(targetCity ? readOffer(targetCity, pay, options) : null);
 
   // ---- Saved places
@@ -716,18 +722,19 @@
           onchange={(value) => plan.setOptions({ ...plan.options, housing: value })}
         />
         <p class="pc-stage-count" data-testid="ceiling-tally">
-          <b class="pc-display">{under}</b> of {priced.length} cities
-          {plan.salary == null ? `fit on ${money(pay)} a year` : 'under your ceiling'}
-        </p>
-        <button type="button" class="pc-btn pc-btn-lg pc-stage-go" onclick={surprise}
-          >Take me somewhere I can afford</button
-        >
-        <p class="pc-stage-alt">
-          Know where the job is?
-          <a href={plan.salary != null ? `/commute?salary=${plan.salary}` : '/commute'}
-            >Search by commute instead</a
+          <b class="pc-display">{sharePercent(fitting)}</b>
+          <span
+            >of US cities and towns
+            <br />{plan.salary == null
+              ? `fit on ${money(pay)} a year`
+              : 'fit under your ceiling'}</span
           >
         </p>
+        <a
+          class="pc-btn pc-btn-lg pc-stage-go"
+          href={plan.salary != null ? `/commute?salary=${plan.salary}` : '/commute'}
+          >Search by commute</a
+        >
       </div>
     {/if}
 
@@ -996,11 +1003,13 @@
     font-size: 1.625rem;
   }
   .pc-stage-count {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
     margin: 0.25rem 0 0;
-    line-height: 1.1;
+    line-height: 1.25;
   }
   .pc-stage-count b {
-    margin-right: 0.25rem;
     color: var(--pink);
     font-size: 3.5rem;
     font-weight: 800;
@@ -1013,18 +1022,6 @@
   }
   .pc-stage :global(.pc-stage-go:hover) {
     background: #ffc3cd;
-  }
-  .pc-stage-alt {
-    margin: 0;
-    color: var(--mist);
-    font-size: 0.9375rem;
-  }
-  .pc-stage-alt a {
-    color: #fff;
-    font-weight: 600;
-    text-decoration-color: var(--pink);
-    text-decoration-thickness: 2px;
-    text-underline-offset: 4px;
   }
 
   .pc-stage-ask :global(.pc-seg button[aria-pressed='true']) {

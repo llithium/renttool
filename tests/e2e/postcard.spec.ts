@@ -89,8 +89,10 @@ test('flies to a city on the home map and opens its page', async ({ page }) => {
   await page.getByLabel('Salary offer, per year').fill('58000');
   const ceiling = page.getByRole('slider', { name: 'Rent ceiling' });
   await expect(ceiling).toHaveAttribute('aria-valuetext', '$1,450 a month on $58,000 a year');
-  await expect(page.getByTestId('ceiling-tally')).toContainText('cities under your ceiling');
-  await expect(page.getByRole('heading', { name: /cities within \$1,450/ })).toBeVisible();
+  await expect(page.getByTestId('ceiling-tally')).toContainText(
+    'of US cities and towns fit under your ceiling'
+  );
+  await expect(page.getByRole('heading', { name: 'Cities within $1,450' })).toBeVisible();
 
   const city = page.getByRole('combobox', { name: 'City', exact: true });
   await city.fill('Salt Lake');

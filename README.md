@@ -224,6 +224,12 @@ deployment is intended for the maintainer's private, non-commercial use; review 
 again before making it public or using it commercially. The app keeps this attribution in
 its footer.
 
+The home page's "84% of US cities and towns" is counted over every SimpleMaps place, about 30,000,
+each at the rent its own page would show, because the rent cities on the map are mostly larger and
+dearer. `python3 scripts/build-rent-spread.py` counts them from the bundled files into
+`src/lib/data/rent-spread.json`; `data:update` and `data:profiles` run it, and `test:data` fails if
+it falls behind.
+
 ### Annual Census city-facts refresh
 
 After the Census Bureau releases a new ACS 5-year Summary File, rebuild the city snapshot:

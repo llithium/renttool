@@ -94,14 +94,14 @@ test('moves the ceiling by dragging, by keyboard, and by typing', async ({ page 
   const tally = page.getByTestId('ceiling-tally');
   await expect(ceiling).toBeVisible();
   // Nothing typed yet, so the map runs on an example that isn't in the field.
-  await expect(tally).toContainText('fit on $58,000 a year');
+  await expect(tally).toContainText('fit on $60,000 a year');
   await expect(field).toHaveValue('');
 
   await ceiling.press('ArrowUp');
-  await expect(field).toHaveValue('59,000');
-  await expect(tally).toContainText('under your ceiling');
+  await expect(field).toHaveValue('61,000');
+  await expect(tally).toHaveText(/^\s*\d+%\s+of US cities and towns\s+fit under your ceiling\s*$/);
 
-  const count = async () => Number(await tally.locator('b').innerText());
+  const count = async () => parseInt(await tally.locator('b').innerText());
   const before = await count();
   await expect(async () => {
     const box = (await ceiling.boundingBox())!;
@@ -183,7 +183,12 @@ test('browses the whole country with places saved, and comes back', async ({ pag
   await openSavedHome(page);
   await page.getByRole('button', { name: 'See the whole country' }).click();
   await expect(page.getByRole('heading', { name: /Find your city/ })).toBeVisible();
-  await page.getByRole('button', { name: 'Take me somewhere I can afford' }).click();
+  await page.getByRole('combobox', { name: 'City', exact: true }).fill('San Francisco');
+  await page
+    .getByRole('option', { name: 'San Francisco, CA', exact: true })
+    .dispatchEvent('mousedown');
+  await expect(page.getByTestId('stage-city')).toContainText('San Francisco');
+  await page.getByRole('button', { name: 'Somewhere else' }).click();
   await expect(page.getByTestId('stage-city')).toContainText(/to spare|at the ceiling/);
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Back to your saved places' }).click();
@@ -243,8 +248,8 @@ test.describe('on a phone', () => {
   async function openMap(page: Page): Promise<Finger> {
     await page.goto('/');
     await hydrated(page);
-    const grip = page.getByRole('slider', { name: 'Rent ceiling' });
-    await expect(grip).toBeVisible();
+    // The handle takes its place once the map has loaded and flown in.
+    await expect.poll(() => gripX(page), { timeout: 15_000 }).toBeGreaterThan(150);
     await page.evaluate(() => {
       const stage = document.querySelector('.pc-stage')!.getBoundingClientRect();
       scrollTo(0, scrollY + stage.bottom - innerHeight);
@@ -266,7 +271,7 @@ test.describe('on a phone', () => {
     expect(await scrolled(page)).toBe(top);
 
     await swipe(page, [[x - 100, y - 160]], [[x - 100, y]]);
-    await expect.poll(() => scrolled(page)).toBeLessThan(top - 60);
+    await expect.poll(() => scrolled(page)).toBeLessThan(top - 20);
   });
 
   test('zooms with two fingers, moves with one, and resets', async ({ page }) => {

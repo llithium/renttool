@@ -177,7 +177,7 @@
       <div>
         <h2 id="gallery-heading" class="pc-h2">
           {#if presentation.salary != null}
-            {gallery.length} cities within {money(grossCeiling)}
+            Cities within {money(grossCeiling)}
           {:else}
             Cities to start with
           {/if}
