@@ -42,7 +42,7 @@ async function openCompare(page: Page) {
   await page.goto(compareLink());
   await page.waitForFunction(() => document.querySelector('main')?.dataset.hydrated === 'true');
   await expect(page.getByTestId('table-card')).toHaveCount(4);
-  await expect(page.getByRole('button', { name: 'Shortest drive' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Drive', exact: true })).toBeVisible();
   await settled(page);
 }
 
@@ -76,12 +76,65 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
+test('opens with each job over its towns, and follows its salary', async ({ page }) => {
+  await openCompare(page);
+  const tab = (name: string) => page.getByRole('button', { name, exact: true });
+  const brief = page.getByTestId('decision-brief');
+  const leads = page.getByTestId('table-lead');
+  await expect(tab('By job')).toHaveAttribute('aria-pressed', 'true');
+  await expect(leads).toHaveCount(2);
+  await expect(leads.nth(0)).toContainText('$58,000');
+  await expect(leads.nth(1)).toHaveText('Other cities');
+  await expect(brief).toHaveText(/^Salt Lake City job: (Murray|Sandy) leaves the most, /);
+
+  // Raising the job's salary changes what its towns leave, and not the others.
+  const words = (name: string) =>
+    page.getByTestId('table-card').filter({ hasText: name }).locator('.pc-table-value').innerText();
+  const [murray, boise] = [await words('Murray'), await words('Boise')];
+  await page.getByRole('button', { name: 'Raise Salt Lake City job by $1,000' }).click();
+  await expect(leads.nth(0)).toContainText('$59,000');
+  expect(await words('Murray')).not.toBe(murray);
+  expect(await words('Boise')).toBe(boise);
+
+  // The same cards line up on bars and come back.
+  await tab('Money left').click();
+  await expect(leads).toHaveCount(0);
+  await expect(page.getByTestId('table-card')).toHaveCount(4);
+  await tab('By job').click();
+  await expect(leads).toHaveCount(2);
+});
+
+test('sets two jobs against each other, and asks for towns when one has none', async ({ page }) => {
+  const url = new URL(compareLink(), 'http://localhost');
+  const job = JSON.parse(url.searchParams.get('saved-job')!);
+  const denver = { ...job, id: 'denjob', label: '1801 California St, Denver', place: 'Denver, CO' };
+  url.searchParams.append('saved-job', JSON.stringify(denver));
+  await page.goto(url.pathname + url.search);
+  const leads = page.getByTestId('table-lead');
+  await expect(leads).toHaveCount(3);
+  await expect(leads.nth(1).getByRole('link', { name: 'Pick towns for this job' })).toHaveAttribute(
+    'href',
+    /^\/commute\?/
+  );
+
+  url.searchParams.append('compare', 'Denver, CO');
+  url.searchParams.append('compare-job', JSON.stringify({ name: 'Denver, CO', job: 'denjob' }));
+  await page.goto(url.pathname + url.search);
+  await expect(page.getByTestId('decision-brief')).toHaveText(
+    /^Salt Lake City job leaves the most: .* more than Denver job in Denver\.$/
+  );
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expectAccessible(page);
+  }
+});
+
 test('ranks the cards by the figure you choose', async ({ page }) => {
   await openCompare(page);
   const cards = page.getByTestId('table-card');
   await expect(cards.last()).toContainText('San Francisco');
 
-  await page.getByRole('button', { name: 'Shortest drive' }).click();
+  await page.getByRole('button', { name: 'Drive', exact: true }).click();
   await expect(page.getByTestId('decision-brief')).toHaveText(
     'Murray has the shortest drive: 14 min, 12 less than Sandy.'
   );
@@ -89,7 +142,7 @@ test('ranks the cards by the figure you choose', async ({ page }) => {
   await expect(cards.nth(1)).toContainText('Sandy');
   await expect(cards.nth(2)).toContainText('No job');
 
-  await page.getByRole('button', { name: 'Lowest 1-bed rent' }).click();
+  await page.getByRole('button', { name: 'Rent', exact: true }).click();
   await expect(page.getByTestId('decision-brief')).toContainText('has the lowest rent');
   await settled(page);
 
@@ -103,33 +156,36 @@ test('ranks the cards by the figure you choose', async ({ page }) => {
   );
 });
 
-test('drops one card on another to compare the two', async ({ page }) => {
-  await openCompare(page);
-  const cards = page.getByTestId('table-card');
-  await page.getByText('Drop one card on another').scrollIntoViewIfNeeded();
-  const from = (await cards.last().locator('.pc-table-card').boundingBox())!;
-  const onto = (await cards.first().locator('.pc-table-card').boundingBox())!;
-  const dialog = page.getByRole('dialog');
+for (const tab of ['By job', 'Money left'])
+  test(`drops one card on another to compare the two: ${tab}`, async ({ page }) => {
+    await openCompare(page);
+    await page.getByRole('button', { name: tab, exact: true }).click();
+    await settled(page);
+    const cards = page.getByTestId('table-card');
+    await page.getByText('Drop one card on another').scrollIntoViewIfNeeded();
+    const from = (await cards.last().locator('.pc-table-card').boundingBox())!;
+    const onto = (await cards.first().locator('.pc-table-card').boundingBox())!;
+    const dialog = page.getByRole('dialog');
 
-  await page.mouse.move(from.x + 40, from.y + 40);
-  await page.mouse.down();
-  await page.mouse.move(from.x - 40, from.y + 20, { steps: 4 });
-  await page.mouse.move(onto.x + 40, onto.y + 60, { steps: 8 });
-  await expect(cards.first()).toHaveAttribute('data-target', 'true');
-  await page.mouse.up();
-  await expect(dialog.getByRole('heading')).toContainText('more a month than San Francisco');
-  await expect(dialog).toContainText('in San Francisco would come out even');
-  await dialog.getByRole('button', { name: 'Close' }).click();
-  await expect(dialog).toHaveCount(0);
+    await page.mouse.move(from.x + 40, from.y + 40);
+    await page.mouse.down();
+    await page.mouse.move(from.x - 40, from.y + 20, { steps: 4 });
+    await page.mouse.move(onto.x + 40, onto.y + 60, { steps: 8 });
+    await expect(cards.first()).toHaveAttribute('data-target', 'true');
+    await page.mouse.up();
+    await expect(dialog.getByRole('heading')).toContainText('more a month than San Francisco');
+    await expect(dialog).toContainText('in San Francisco would come out even');
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    await expect(dialog).toHaveCount(0);
 
-  // Letting go away from the other cards puts the card back and picks nothing.
-  await page.mouse.move(from.x + 40, from.y + 40);
-  await page.mouse.down();
-  await page.mouse.move(from.x + 50, from.y - 20, { steps: 4 });
-  await page.mouse.up();
-  await expect(dialog).toHaveCount(0);
-  await expect(page.locator('[data-testid="table-card"] [aria-pressed="true"]')).toHaveCount(0);
-});
+    // Letting go away from the other cards puts the card back and picks nothing.
+    await page.mouse.move(from.x + 40, from.y + 40);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 50, from.y - 20, { steps: 4 });
+    await page.mouse.up();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator('[data-testid="table-card"] [aria-pressed="true"]')).toHaveCount(0);
+  });
 
 test('compares two cards from the keyboard', async ({ page }) => {
   await openCompare(page);
@@ -156,6 +212,8 @@ for (const width of [390, 1280]) {
   test(`fits the screen and passes accessibility checks at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await openCompare(page);
+    await expectAccessible(page);
+    await page.getByRole('button', { name: 'Money left', exact: true }).click();
     await expectAccessible(page);
     await page.getByTestId('table-card').nth(0).click();
     await expectAccessible(page);

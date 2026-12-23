@@ -319,7 +319,7 @@ test('builds a postcard rack, ranks it, edits an offer, and removes a city', asy
   await expect(page.getByRole('heading', { name: 'Two offers, side by side' })).toBeVisible();
   await expect(page.getByTestId('decision-brief')).toContainText('leaves the most');
 
-  await page.getByRole('button', { name: 'Lowest 1-bed rent' }).click();
+  await page.getByRole('button', { name: 'Rent', exact: true }).click();
   await expect(page.getByTestId('decision-brief')).toHaveText(
     `Salt Lake City has the lowest rent: ${dollars(RENTS[SLC].r1)} a month, ${dollars(
       RENTS['Boise, ID'].r1 - RENTS[SLC].r1

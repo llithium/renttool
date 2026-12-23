@@ -170,6 +170,8 @@
 
 <style>
   .pc-jt {
+    /* Holds the hidden "best" notes, which would otherwise widen the page. */
+    position: relative;
     padding: 0.5rem 0.75rem;
     overflow-x: auto;
   }

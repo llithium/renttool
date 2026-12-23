@@ -92,6 +92,15 @@
       };
     })
   );
+  let tableJobs = $derived(
+    plan.jobs.map((job) => ({
+      id: job.id,
+      title: jobTitle(job),
+      address: job.label.split(',')[0].trim(),
+      salary: job.salary,
+      searchHref: jobSearchHref(job)
+    }))
+  );
   let loose = $derived(
     paired.filter((pair) => !pair.input.jobId || !plan.jobById(pair.input.jobId))
   );
@@ -281,11 +290,13 @@
     {#if count >= 2}
       <CardTable
         cards={tableCards}
+        jobs={tableJobs}
         {analysis}
         bind:criterion
         {housing}
         options={plan.options}
         {hrefFor}
+        onsalary={(id, salary) => plan.updateJob(id, { salary })}
       />
     {/if}
 

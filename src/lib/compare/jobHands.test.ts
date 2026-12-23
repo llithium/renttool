@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'vitest';
+import { analyzeComparison } from './decision';
+import { dealHands, handsSentence, placeHands, HAND_COLUMNS, type TableJob } from './jobHands';
+import type { TableCard } from './cardTable';
+import type { City } from '$lib/types';
+
+const job = (id: string): TableJob => ({
+  id,
+  title: `${id} job`,
+  address: '1 Main St',
+  salary: 60_000,
+  searchHref: '/commute'
+});
+
+function cards(...rows: [name: string, rent: number | null, job: string | null][]): TableCard[] {
+  const inputs = rows.map(([name, rent]) => ({
+    city: {
+      name: `${name}, TX`,
+      city: name,
+      state: 'TX',
+      r1: rent,
+      r2: null,
+      yoy: null,
+      tax: '',
+      pop: null,
+      populationSource: null,
+      citySnapshot: null,
+      source: rent == null ? 'none' : 'apartment-list',
+      rentMetric: rent == null ? 'unknown' : 'estimated-median',
+      rentArea: '',
+      rentYear: ''
+    } satisfies City,
+    salary: 60_000
+  }));
+  return analyzeComparison(inputs).entries.map((view, index) => {
+    const id = rows[index][2];
+    return {
+      view,
+      input: inputs[index],
+      job: id ? { id, title: `${id} job` } : null,
+      driveMinutes: null
+    };
+  });
+}
+
+describe('dealing cards into hands', () => {
+  it('keeps each job with its towns, best first, and other cities last', () => {
+    const hands = dealHands(
+      cards(['Dear', 1_500, 'A'], ['Cheap', 1_000, 'A'], ['Alone', 900, null], ['Gone', 800, 'X']),
+      [job('A'), job('B')]
+    );
+    expect(
+      hands.map((hand) => [hand.job?.id, hand.cards.map((card) => card.input.city.city)])
+    ).toEqual([
+      ['A', ['Cheap', 'Dear']],
+      ['B', []],
+      [undefined, ['Gone', 'Alone']]
+    ]);
+  });
+
+  it('has no hand for other cities when there are none', () => {
+    expect(dealHands(cards(['Cheap', 1_000, 'A']), [job('A')])).toHaveLength(1);
+  });
+});
+
+describe('placing hands in rows', () => {
+  it('shares one row by how many cards each hand holds', () => {
+    expect(placeHands([3, 1, 0], 8)).toEqual([
+      { row: 0, start: 1, end: 27 },
+      { row: 0, start: 27, end: 44 },
+      { row: 0, start: 44, end: HAND_COLUMNS + 1 }
+    ]);
+  });
+
+  it('starts a new row when the next hand would not fit', () => {
+    expect(placeHands([3, 3, 2], 5).map(({ row }) => row)).toEqual([0, 1, 1]);
+    expect(placeHands([8], 5)).toEqual([{ row: 0, start: 1, end: HAND_COLUMNS + 1 }]);
+  });
+});
+
+describe('the sentence over the hands', () => {
+  const say = (rows: Parameters<typeof cards>, ...ids: string[]) =>
+    handsSentence(dealHands(cards(...rows), ids.map(job)));
+
+  it('sets the best town for one job against the best for the next', () => {
+    expect(
+      say(
+        [
+          ['Cheap', 1_000, 'A'],
+          ['Dear', 1_200, 'B'],
+          ['Dearer', 1_500, 'B']
+        ],
+        'A',
+        'B'
+      )
+    ).toMatch(
+      /^A job leaves the most: \$[\d,]+ a month in Cheap, \$200 more than B job in Dear\.$/
+    );
+  });
+
+  it('compares the towns when only one job has any', () => {
+    expect(
+      say(
+        [
+          ['Cheap', 1_000, 'A'],
+          ['Dear', 1_200, 'A']
+        ],
+        'A',
+        'B'
+      )
+    ).toMatch(/^A job: Cheap leaves the most, \$[\d,]+ a month, \$200 more than Dear\.$/);
+  });
+
+  it('says so when jobs tie or have nothing to compare', () => {
+    expect(
+      say(
+        [
+          ['One', 1_000, 'A'],
+          ['Two', 1_000, 'B']
+        ],
+        'A',
+        'B'
+      )
+    ).toMatch(/come out even at/);
+    expect(say([['Alone', 1_000, null]], 'A')).toMatch(/^Pick towns/);
+    expect(say([['Unknown', null, 'A']], 'A')).toMatch(/^Pick towns/);
+  });
+});
