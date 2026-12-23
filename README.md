@@ -2,7 +2,7 @@
 
 A SvelteKit web app for gauging what a move would be like. Put in a salary offer and a city,
 and the city shows up as a two-sided postcard: a photo on the front (or drawn ridgeline art
-when a city has no photo), and on the back the rent there, your rent ceiling as a stamp,
+when no photo is found), and on the back the rent there, your rent ceiling as a stamp,
 what you'd keep each month, and a map of nearby towns coloured by whether rent fits. Below
 the card: where the money goes, nearby towns against your ceiling, a short Wikipedia lead,
 city facts, and pre-filtered searches on Zillow, Apartments.com, Zumper, and HotPads.
@@ -127,18 +127,19 @@ unknown, deprecated, or non-canonical classes. Class ordering is left to
 
 ## Data sources
 
-| Source                                      | Endpoint            | Key needed | Notes                                            |
-| ------------------------------------------- | ------------------- | ---------- | ------------------------------------------------ |
-| **Photon** (OSM)                            | `/api/city-suggest` | none       | City autocomplete + coordinates                  |
-| **Apartment List Rent Estimates** (bundled) | none                | none       | Monthly city 1BR/2BR estimates                   |
-| **Census ACS 5-year** (bundled)             | none                | none       | Structured facts for 628 Census places           |
-| **Unsplash / Wikimedia Commons**            | bundled             | none       | One credited photo per city                      |
-| **Wikipedia REST summary**                  | browser request     | none       | Lead paragraph for the city, when one exists     |
-| **FCC Area API**                            | `/api/geocode`      | none       | Coords → county FIPS                             |
-| **HUD FMR** (bundled)                       | `/api/fmr`          | none       | FY2027 Fair Market Rents for **every US county** |
-| **SimpleMaps places** (bundled)             | `/api/nearby`       | none       | Nearby towns/suburbs around a point              |
-| **SimpleMaps places** (bundled)             | `/api/population`   | none       | Population for a coordinate                      |
-| **SimpleMaps places** (bundled)             | `/api/coordinates`  | none       | Exact city/state coordinate fallback             |
+| Source                                      | Endpoint            | Key needed | Notes                                             |
+| ------------------------------------------- | ------------------- | ---------- | ------------------------------------------------- |
+| **Photon** (OSM)                            | `/api/city-suggest` | none       | City autocomplete + coordinates                   |
+| **Apartment List Rent Estimates** (bundled) | none                | none       | Monthly city 1BR/2BR estimates                    |
+| **Census ACS 5-year** (bundled)             | none                | none       | Structured facts for 628 Census places            |
+| **Unsplash / Wikimedia Commons**            | bundled             | none       | One credited photo per city                       |
+| **Wikipedia Action API**                    | browser request     | none       | A credited photo for places without a bundled one |
+| **Wikipedia REST summary**                  | browser request     | none       | Lead paragraph for the city, when one exists      |
+| **FCC Area API**                            | `/api/geocode`      | none       | Coords → county FIPS                              |
+| **HUD FMR** (bundled)                       | `/api/fmr`          | none       | FY2027 Fair Market Rents for **every US county**  |
+| **SimpleMaps places** (bundled)             | `/api/nearby`       | none       | Nearby towns/suburbs around a point               |
+| **SimpleMaps places** (bundled)             | `/api/population`   | none       | Population for a coordinate                       |
+| **SimpleMaps places** (bundled)             | `/api/coordinates`  | none       | Exact city/state coordinate fallback              |
 
 - `UNSPLASH_ACCESS_KEY` is only needed by maintainers running `bun run images:unsplash`; it is not
   needed by the deployed app.
@@ -154,8 +155,10 @@ HUD 40th-percentile Fair Market Rent. See
 [docs/API.md](docs/API.md) for the full endpoint reference (params, responses, examples).
 
 City pages use one optional photo per city from `src/lib/data/city-images.json`. The browser loads
-the photo directly from Unsplash or Wikimedia. City names are not sent to an image-search API at
-runtime. Attribution appears wherever a photo is displayed; Wikimedia entries also include the
+the photo directly from Unsplash or Wikimedia. For a place without an entry, the browser looks for a
+photo in that place's own Wikipedia article (`src/lib/cityPhoto.svelte.ts`), using the same matching,
+size and license rules as the importer (`src/lib/wikimediaPhoto.ts`); the ridgeline stays when there
+is none. Attribution appears wherever a photo is displayed; Wikimedia entries also include the
 image title, license link, and a notice that the photo is cropped for display.
 Each photo is offered in several widths (`cityImageSrcset`), so a small card never downloads the
 full-size file. Wikimedia only serves fixed thumbnail widths; if a size is missing, the page falls

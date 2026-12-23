@@ -64,6 +64,9 @@ async function expectAccessible(page: Page) {
 }
 
 test.beforeEach(async ({ page }) => {
+  await page.route('https://en.wikipedia.org/w/api.php**', (route) =>
+    route.fulfill({ json: { query: { pages: [] } } })
+  );
   for (const url of ['https://images.unsplash.com/**', 'https://tile.openstreetmap.org/**'])
     await page.route(url, (route) => route.abort());
   await page.route(/^https:\/\/(upload|thumb)\.wikimedia\.org\//, (route) => route.abort());

@@ -8,7 +8,7 @@ import {
   type PlanningOptions
 } from '$lib/planning';
 import { readRent, type RentReading } from '$lib/postcard';
-import { findCityImage } from '$lib/data/city-images';
+import { cityPhoto } from '$lib/cityPhoto.svelte';
 import type { City, CityImage } from '$lib/types';
 
 /** One city read against one offer, with the same figures the compare page shows. */
@@ -123,9 +123,15 @@ export function bestSaved(places: readonly SavedPlace[]): SavedTown | null {
   return bestTown(places.flatMap((place) => (place.best ? [place.best] : [])));
 }
 
-/** The photo on a saved place's label: the city itself, or the town the job is in. */
+/** Whose photo a saved place's label shows: the city itself, or the town the job is in. */
+export function savedPhotoPlace(place: SavedPlace) {
+  const city = place.towns[0]?.entry.city;
+  if (!place.job) return city ?? null;
+  const [name, state] = place.job.place?.split(/,\s*(?=[A-Z]{2}$)/) ?? [];
+  return name && state ? { city: name, state, lat: place.job.lat, lng: place.job.lng } : null;
+}
+
 export function savedPhoto(place: SavedPlace): CityImage | null {
-  const name = place.job ? place.job.place : place.towns[0]?.entry.city.name;
-  const [city, state] = name?.split(/,\s*(?=[A-Z]{2}$)/) ?? [];
-  return city && state ? findCityImage(city, state) : null;
+  const shown = savedPhotoPlace(place);
+  return shown && cityPhoto(shown);
 }

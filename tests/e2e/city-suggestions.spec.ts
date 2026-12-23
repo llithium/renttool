@@ -2,6 +2,9 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
+  await page.route('https://en.wikipedia.org/w/api.php**', (route) =>
+    route.fulfill({ json: { query: { pages: [] } } })
+  );
   await page.route('https://images.unsplash.com/**', (route) => route.abort());
   await page.route('https://tile.openstreetmap.org/**', (route) => route.abort());
   await page.route('**/api/nearby**', (route) => route.fulfill({ json: { nearby: [] } }));

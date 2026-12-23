@@ -31,13 +31,14 @@
       remove all commute settings.
     </p>
     <p>
-      City pages may load a representative image from the checked-in image manifest. The browser
-      loads that image from Unsplash or Wikimedia, but Renttool does not send the city name to an
-      image-search API at runtime.
+      Most larger cities have a photo chosen ahead of time, which your browser loads from Unsplash
+      or Wikimedia. For any other city or town shown on a page, your browser asks Wikipedia whether
+      its article has a photo.
     </p>
     <p>
-      City pages ask Wikipedia for a short summary of the city. Your browser sends the city and
-      state name to Wikipedia to get it; nothing about your salary or plan is included.
+      City pages also ask Wikipedia for a short summary of the city. Both requests go straight from
+      your browser and include the city and state name; nothing about your salary or plan is
+      included.
     </p>
     <p>
       Clear your browser storage or remove the plan details from the page address to reset them.

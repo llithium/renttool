@@ -48,6 +48,9 @@ async function hydrated(page: Page) {
 }
 
 test.beforeEach(async ({ page }) => {
+  await page.route('https://en.wikipedia.org/w/api.php**', (route) =>
+    route.fulfill({ json: { query: { pages: [] } } })
+  );
   await page.route('https://tile.openstreetmap.org/**', (route) => route.abort());
   await page.route('https://en.wikipedia.org/api/**', (route) =>
     route.fulfill({ status: 404, json: { type: 'not_found' } })
@@ -271,6 +274,10 @@ test('saves a job and compares the towns picked for it', async ({ page }) => {
   await hydrated(page);
   await expect(page.getByTestId('job-rack').getByTestId('rack-card')).toContainText('Murray');
 
+  // The job's card fades in, so its text is faint until it has landed.
+  await page.waitForFunction(() =>
+    document.getAnimations().every((animation) => animation.playState !== 'running')
+  );
   const result = await new AxeBuilder({ page }).analyze();
   expect(result.violations.filter((v) => ['serious', 'critical'].includes(v.impact ?? ''))).toEqual(
     []

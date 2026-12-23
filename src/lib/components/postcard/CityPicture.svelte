@@ -1,15 +1,22 @@
 <script lang="ts">
-  import { cityImageSrcset, findCityImage } from '$lib/data/city-images';
+  import { cityPhoto, requestCityPhoto } from '$lib/cityPhoto.svelte';
+  import { cityImageSrcset } from '$lib/data/city-images';
   import { ridgePaths } from '$lib/postcard';
 
   /**
    * A city's photo on its own, or its ridgeline when there isn't one. It carries
    * no credit, so use it only where the city's full card, with credit, is on the page.
    */
-  let { city, sizes }: { city: { name: string; city: string; state: string }; sizes: string } =
-    $props();
+  let {
+    city,
+    sizes
+  }: {
+    city: { name: string; city: string; state: string; lat?: number; lng?: number };
+    sizes: string;
+  } = $props();
 
-  let image = $derived(findCityImage(city.city, city.state));
+  let image = $derived(cityPhoto(city));
+  $effect(() => void requestCityPhoto(city));
   let failed = $state<string | null>(null);
   let fullSizeOnly = $state<string | null>(null);
   let ridges = $derived(ridgePaths(city.name, 560, 640));

@@ -1,14 +1,15 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { cityImageSrcset, findCityImage } from '$lib/data/city-images';
+  import { cityPhoto, requestCityPhoto } from '$lib/cityPhoto.svelte';
+  import { cityImageSrcset } from '$lib/data/city-images';
   import { STATE_NAME } from '$lib/data/states';
   import { formatCoordinates, ridgePaths } from '$lib/postcard';
   import type { CityImage } from '$lib/types';
 
   /**
-   * The picture side of a postcard. Cities with a checked-in photo show it with
-   * credit; every other city gets a navy ridgeline drawn from its name, with its
-   * coordinates, so no card is ever blank.
+   * The picture side of a postcard. Cities with a photo, checked in or found in
+   * their Wikipedia article, show it with credit; every other city gets a navy
+   * ridgeline drawn from its name, with its coordinates, so no card is ever blank.
    */
   let {
     place,
@@ -26,7 +27,8 @@
     action?: Snippet;
   } = $props();
 
-  let image = $derived<CityImage | null>(findCityImage(place.city, place.state));
+  let image = $derived<CityImage | null>(cityPhoto(place));
+  $effect(() => void requestCityPhoto(place));
   let failed = $state<string | null>(null);
   let fullSizeOnly = $state<string | null>(null);
   let showPhoto = $derived(image != null && failed !== image.url);

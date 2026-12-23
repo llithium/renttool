@@ -58,6 +58,9 @@ async function noSideScroll(page: Page) {
 }
 
 test.beforeEach(async ({ page }) => {
+  await page.route('https://en.wikipedia.org/w/api.php**', (route) =>
+    route.fulfill({ json: { query: { pages: [] } } })
+  );
   await page.route('**/api/city-suggest**', (route) =>
     route.fulfill({ json: { suggestions: [] } })
   );
@@ -127,6 +130,55 @@ test('shows the city photo with credit, and draws a ridgeline when a city has no
   await hydrated(page);
   await expect(page.getByTestId('city-postcard').getByTestId('city-fallback-art')).toBeVisible();
   await expect(page.getByTestId('city-postcard')).toContainText('° N');
+});
+
+test('finds a Wikipedia photo for a town outside the bundled photos', async ({ page }) => {
+  const town = 'Aberdeen Gardens, WA';
+  expect(IMAGES[town]).toBeUndefined();
+  const article = {
+    title: 'Aberdeen Gardens, Washington',
+    pageimage: 'Aberdeen_Gardens_street.jpg',
+    images: [{ title: 'File:Aberdeen Gardens street.jpg' }]
+  };
+  const file = {
+    title: 'File:Aberdeen Gardens street.jpg',
+    imagerepository: 'shared',
+    imageinfo: [
+      {
+        width: 1600,
+        height: 1000,
+        mime: 'image/jpeg',
+        url: 'https://upload.wikimedia.org/wikipedia/commons/a/a1/Aberdeen_Gardens_street.jpg',
+        thumburl:
+          'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/Aberdeen_Gardens_street.jpg/1280px-Aberdeen_Gardens_street.jpg',
+        descriptionurl: 'https://commons.wikimedia.org/wiki/File:Aberdeen_Gardens_street.jpg',
+        extmetadata: {
+          Artist: { value: '<a href="#">Pat Example</a>' },
+          LicenseShortName: { value: 'CC BY-SA 4.0' },
+          LicenseUrl: { value: 'https://creativecommons.org/licenses/by-sa/4.0' }
+        }
+      }
+    ]
+  };
+  await page.route('**/api/geocode**', (route) =>
+    route.fulfill({
+      json: { ok: true, stateFips: '53', countyFips: '027', county: 'Grays Harbor County' }
+    })
+  );
+  await page.route('**/api/population**', (route) => route.fulfill({ status: 404, json: {} }));
+  await page.route('https://en.wikipedia.org/w/api.php**', (route) => {
+    const titles = new URL(route.request().url()).searchParams.get('titles') ?? '';
+    return route.fulfill({
+      json: { query: { pages: titles.startsWith('File:') ? [file] : [article] } }
+    });
+  });
+  await page.goto(`/city?salary=58000&city=${encodeURIComponent(town)}&lat=46.95&lng=-123.79`);
+  await hydrated(page);
+  const card = page.getByTestId('city-postcard');
+  await expect(
+    card.getByRole('img', { name: `${town}: Aberdeen Gardens street.jpg` })
+  ).toBeVisible();
+  await expect(card.getByRole('link', { name: 'Pat Example' })).toBeVisible();
 });
 
 test('falls back to the ridgeline when a photo fails to load', async ({ page }) => {
