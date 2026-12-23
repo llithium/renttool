@@ -314,8 +314,7 @@ test('matches the colour past each end of the page', async ({ page }) => {
   await expect.poll(colours).toEqual([light, light]);
   await page.getByRole('link', { name: /Compare cities/ }).click();
   await expect(page).toHaveURL(/\/compare/);
-  const pink = 'rgb(244, 166, 180)';
-  await expect.poll(colours).toEqual([pink, pink]);
+  await expect.poll(colours).toEqual([navy, navy]);
   await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
   await expect.poll(colours).toEqual([light, light]);
   await page.goto('/commute');

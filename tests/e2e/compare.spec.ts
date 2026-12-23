@@ -85,7 +85,7 @@ test('opens with each job over its towns, and follows its salary', async ({ page
   await expect(leads).toHaveCount(2);
   await expect(leads.nth(0)).toContainText('$58,000');
   await expect(leads.nth(1)).toHaveText('Other cities');
-  await expect(brief).toHaveText(/^Salt Lake City job: (Murray|Sandy) leaves the most, /);
+  await expect(brief).toHaveText(/^(Murray|Sandy) leaves the most for Salt Lake City job: /);
 
   // Raising the job's salary changes what its towns leave, and not the others.
   const words = (name: string) =>
@@ -123,6 +123,39 @@ test('sets two jobs against each other, and asks for towns when one has none', a
   await expect(page.getByTestId('decision-brief')).toHaveText(
     /^Salt Lake City job leaves the most: .* more than Denver job in Denver\.$/
   );
+
+  // Dragging a job brings its towns along; let go anywhere else and they all return.
+  await settled(page);
+  const lead = leads.nth(0).locator('.pc-table-job');
+  const sandy = page
+    .getByTestId('table-card')
+    .filter({ hasText: 'Sandy' })
+    .locator('.pc-table-card');
+  const [from, onto, town] = [
+    (await lead.boundingBox())!,
+    (await leads.nth(1).boundingBox())!,
+    (await sandy.boundingBox())!
+  ];
+  const dialog = page.getByRole('dialog');
+  const grab = async () => {
+    await page.mouse.move(from.x + 60, from.y + 24);
+    await page.mouse.down();
+  };
+  await grab();
+  await page.mouse.move(from.x + 90, from.y + 84, { steps: 6 });
+  await expect.poll(async () => (await sandy.boundingBox())!.y - town.y).toBeCloseTo(60, 0);
+  await page.mouse.up();
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(async () => (await sandy.boundingBox())!.y - town.y).toBeCloseTo(0, 0);
+
+  // On another job, it compares the best town of each.
+  await grab();
+  await page.mouse.move(onto.x + 60, onto.y + 40, { steps: 10 });
+  await expect(leads.nth(1)).toHaveAttribute('data-target', 'true');
+  await page.mouse.up();
+  await expect(dialog.getByRole('heading')).toContainText('more a month than Denver');
+  await dialog.getByRole('button', { name: 'Close' }).click();
+
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await expectAccessible(page);
@@ -136,7 +169,7 @@ test('ranks the cards by the figure you choose', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Drive', exact: true }).click();
   await expect(page.getByTestId('decision-brief')).toHaveText(
-    'Murray has the shortest drive: 14 min, 12 less than Sandy.'
+    'Murray has the shortest drive: 14 min, 12 min less than Sandy.'
   );
   await expect(cards.nth(0)).toContainText('14 min');
   await expect(cards.nth(1)).toContainText('Sandy');

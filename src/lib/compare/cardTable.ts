@@ -66,7 +66,7 @@ export function rankCards(cards: readonly TableCard[], order: TableOrder): Ranke
     }));
 }
 
-/** "Murray has the shortest drive: 18 min, 6 less than Sandy." */
+/** "Murray has the shortest drive: 18 min, 6 min less than Sandy." */
 export function driveSentence(ranked: readonly RankedCard[]): string {
   const timed = ranked.filter((card) => card.driveMinutes != null);
   if (!timed.length) return 'Pick towns for a saved job to see their drives.';
@@ -76,7 +76,9 @@ export function driveSentence(ranked: readonly RankedCard[]): string {
     return `${leaders.map((card) => shortName(card.name)).join(' and ')} tie for the shortest drive at ${minutes(first.driveMinutes!)}.`;
   const next = timed[1];
   return `${shortName(first.name)} has the shortest drive: ${minutes(first.driveMinutes!)}${
-    next ? `, ${next.driveMinutes! - first.driveMinutes!} less than ${shortName(next.name)}` : ''
+    next
+      ? `, ${minutes(next.driveMinutes! - first.driveMinutes!)} less than ${shortName(next.name)}`
+      : ''
   }.`;
 }
 

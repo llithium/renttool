@@ -262,16 +262,12 @@
   }
 }
 
-/* Safari shows this colour past the ends of the page. Home starts on the dark map and
-   compare on the pink table; both end light, and mark themselves once scrolled below it.
+/* Safari shows this colour past the ends of the page. Home and compare start on a dark
+   first screen and end light, and mark themselves once scrolled below it.
    Unlayered, so it wins over the body's own background utility. */
-html:has(.pc-stage):not([data-below]),
-html:has(.pc-stage):not([data-below]) body {
+html:has(.pc-stage, .pc-table):not([data-below]),
+html:has(.pc-stage, .pc-table):not([data-below]) body {
   background-color: var(--navy);
-}
-html:has(.pc-table):not([data-below]),
-html:has(.pc-table):not([data-below]) body {
-  background-color: var(--pink);
 }
 
 @layer base {

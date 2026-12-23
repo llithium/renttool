@@ -76,7 +76,7 @@ describe('the shortest drive', () => {
   it('names the leader, a tie, or what to do', () => {
     const say = (...rows: Row[]) => driveSentence(rankCards(cards(...rows), 'drive'));
     expect(say(['Alpha', 1_000, 60_000, 24], ['Beta', 1_000, 60_000, 18])).toBe(
-      'Beta has the shortest drive: 18 min, 6 less than Alpha.'
+      'Beta has the shortest drive: 18 min, 6 min less than Alpha.'
     );
     expect(say(['Alpha', 1_000, 60_000, 18], ['Beta', 1_000, 60_000, 18])).toBe(
       'Alpha and Beta tie for the shortest drive at 18 min.'

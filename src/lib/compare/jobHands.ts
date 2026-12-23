@@ -85,7 +85,7 @@ export function handsSentence(hands: readonly Hand[]): string {
   const [first, second] = best;
   if (!second) {
     const next = first.cards.filter((card) => card.value != null)[1];
-    const lead = `${first.job.title}: ${first.town} leaves the most, ${money(first.value)} a month`;
+    const lead = `${first.town} leaves the most for ${first.job.title}: ${money(first.value)} a month`;
     return next
       ? `${lead}, ${money(first.value - next.value!)} more than ${shortName(next.name)}.`
       : `${lead}.`;

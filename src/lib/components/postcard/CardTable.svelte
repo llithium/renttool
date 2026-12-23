@@ -31,8 +31,10 @@
   /**
    * Every city as a postcard, either in the hand of the saved job it was picked
    * for, or standing on a bar and ranked by one figure. Dropping a card on
-   * another, or picking two, sets that pair side by side. It fills the first
-   * screen of the page, with the top bar and the city search inside it.
+   * another, or picking two, sets that pair side by side, and a job dropped on
+   * another job does the same for their best towns. It fills the first screen of
+   * the page, with the top bar and the city search inside it. The best card is pink, as is
+   * its job and its bar.
    */
   let {
     title,
@@ -129,11 +131,30 @@
   let words = $derived(housingWords(housing));
   const reading = (card: RankedCard) =>
     readRent(card.view.rent.amount, card.view.rentBudget.amount);
-  const leftLine = (card: RankedCard) => {
-    const left = card.view.metrics.after.number;
-    const drive = tab === 'job' && card.driveMinutes != null ? `, ${card.driveMinutes} min` : '';
-    return left == null ? 'No rent estimate' : `${money(left)} left${drive}`;
+  const left = (card: RankedCard) => card.view.metrics.after.number;
+  // On its own bar a card needn't repeat the bar's figure.
+  const beside = (card: RankedCard) => {
+    if (left(card) == null) return 'No rent estimate';
+    return tab === 'afterRent'
+      ? `${money(card.view.metrics.selectedRent.number)} rent`
+      : `${money(left(card))} left`;
   };
+
+  let sentence = $derived(
+    tab === 'job'
+      ? handsSentence(hands)
+      : tab === 'drive'
+        ? driveSentence(ranked)
+        : briefSentence(analysis, tab)
+  );
+  // The answer is set large with its figure picked out, and how far ahead it is goes under it.
+  let answer = $derived.by(() => {
+    const [, main, rest] =
+      /^(.*), ((?:\$[\d,]+|\d+ min) (?:more|less) than .*)$/.exec(sentence) ?? [];
+    const [, before, figure, after] =
+      /^(.*?)(\$\d[\d,]*|\d+ min)(.*)$/.exec(main ?? sentence) ?? [];
+    return figure ? { before, figure, after, rest } : { before: sentence };
+  });
 
   const STEP = 1_000;
   const stepped = (salary: number, by: number) => Math.min(MAX_SALARY, Math.max(STEP, salary + by));
@@ -173,42 +194,68 @@
     facing = [a, b];
   }
 
-  // Dragging a card onto another. Only where cards stand in columns: in the phone
-  // list the finger is scrolling.
+  // Dragging a card onto another, or a job with its whole hand. Only where cards stand
+  // in columns: in the phone list the finger is scrolling.
+  interface Spot {
+    key: string;
+    left: number;
+    right: number;
+    top: number;
+    bottom: number;
+  }
+  const jobKey = (id: string) => `job:${id}`;
   let list: HTMLOListElement;
-  let drag = $state<{ name: string; x: number; y: number; tilt: number } | null>(null);
+  let drag = $state<{ key: string; x: number; y: number; tilt: number } | null>(null);
   let target = $state<string | null>(null);
   let press: {
     id: number;
-    name: string;
+    key: string;
     x: number;
     y: number;
     lastX: number;
     centre: number;
-    spots: { name: string; left: number; right: number; top: number; bottom: number }[];
+    spots: Spot[];
   } | null = null;
   let justDragged = false;
 
-  function pressed(event: PointerEvent, name: string) {
+  const follows = (card: RankedCard) =>
+    tab === 'job' && card.job != null && drag?.key === jobKey(card.job.id);
+
+  /** Where the dragged thing can land: other cards for a card, other hands for a job. */
+  function findSpots(forJob: boolean): Spot[] {
+    const floor = list.getBoundingClientRect();
+    return Array.from(
+      list.querySelectorAll<HTMLElement>(
+        forJob ? "li[data-lead='cards'][data-key]" : 'li[data-card]'
+      ),
+      (item) => {
+        const { left, right, top, bottom } = item.getBoundingClientRect();
+        const key = item.dataset.key!;
+        if (forJob) {
+          const hand = item.nextElementSibling!.getBoundingClientRect();
+          return { key, left, right, top, bottom: hand.bottom };
+        }
+        // Bars differ in height, so there the whole column counts.
+        return tab === 'job'
+          ? { key, left, right, top, bottom }
+          : { key, left, right, top: floor.top - 40, bottom: floor.bottom + 40 };
+      }
+    );
+  }
+
+  function pressed(event: PointerEvent, key: string, forJob = false) {
     justDragged = false;
     if (event.button !== 0 || !matchMedia('(min-width: 761px)').matches) return;
-    const floor = list.getBoundingClientRect();
-    const spots = Array.from(list.querySelectorAll<HTMLElement>('li[data-card]'), (item) => {
-      const { left, right, top, bottom } = item.getBoundingClientRect();
-      // Bars differ in height, so there the whole column counts.
-      return tab === 'job'
-        ? { name: item.dataset.card!, left, right, top, bottom }
-        : { name: item.dataset.card!, left, right, top: floor.top - 40, bottom: floor.bottom + 40 };
-    });
-    const own = spots.find((spot) => spot.name === name)!;
+    if (forJob && (event.target as Element).closest('button')) return;
+    const own = (event.currentTarget as HTMLElement).closest('li')!.getBoundingClientRect();
     press = {
       id: event.pointerId,
-      name,
+      key,
       x: event.clientX,
       y: event.clientY,
       lastX: event.clientX,
       centre: (own.left + own.right) / 2,
-      spots
+      spots: findSpots(forJob).filter((spot) => spot.key !== key)
     };
   }
 
@@ -224,25 +271,29 @@
     const speed = event.clientX - press.lastX;
     press.lastX = event.clientX;
     const tilt = Math.max(-12, Math.min(12, (drag?.tilt ?? 0) * 0.8 + speed * 0.5));
-    drag = { name: press.name, x, y, tilt };
+    drag = { key: press.key, x, y, tilt };
     const at = press.centre + x;
-    const name = press.name;
     target =
       press.spots.find(
         (spot) =>
-          spot.name !== name &&
           at > spot.left &&
           at < spot.right &&
           event.clientY > spot.top &&
           event.clientY < spot.bottom
-      )?.name ?? null;
+      )?.key ?? null;
   }
 
   function released(event: PointerEvent) {
     if (!press || event.pointerId !== press.id) return;
     if (drag) {
-      justDragged = true;
-      if (event.type === 'pointerup' && target) face(target, drag.name);
+      const forJob = drag.key.startsWith('job:');
+      justDragged = !forJob;
+      if (event.type === 'pointerup' && target) {
+        const best = (key: string) =>
+          hands.find((hand) => hand.job && jobKey(hand.job.id) === key)?.cards[0]?.name;
+        const [a, b] = forJob ? [best(target), best(drag.key)] : [target, drag.key];
+        if (a && b) face(a, b);
+      }
     }
     press = null;
     drag = null;
@@ -263,9 +314,9 @@
 />
 
 <section class="pc-table" aria-labelledby="compare-heading">
-  {@render bar()}
+  <div class="pc-table-top">{@render bar()}</div>
   <div class="pc-table-head">
-    <h1 id="compare-heading" class="pc-display">{title}</h1>
+    <h1 id="compare-heading" class="pc-display" data-small={cards.length > 1}>{title}</h1>
     <div class="pc-table-tools">
       {#if cards.length > 1}
         <div class="pc-table-tabs" role="group" aria-label="Arrange the cards">
@@ -282,11 +333,11 @@
     </div>
     {#if cards.length > 1}
       <p class="pc-table-brief" data-testid="decision-brief" aria-live="polite">
-        {tab === 'job'
-          ? handsSentence(hands)
-          : tab === 'drive'
-            ? driveSentence(ranked)
-            : briefSentence(analysis, tab)}
+        <span class="pc-table-answer pc-display"
+          >{answer.before}{#if answer.figure}<strong>{answer.figure}</strong
+            >{answer.after}{/if}</span
+        >{#if answer.rest}<span class="sr-only">,</span>
+          <span class="pc-table-rest">{answer.rest}</span>{/if}
       </p>
     {/if}
   </div>
@@ -307,17 +358,29 @@
         style={place}
         style:--share={card?.share}
         style:--turn={index}
+        data-key={lead && !lead.job ? undefined : key}
         data-card={card?.name}
         data-lead={lead ? (lead.cards.length ? 'cards' : 'empty') : undefined}
-        data-dragging={card && drag?.name === card.name ? 'true' : undefined}
-        data-target={card && target === card.name ? 'true' : undefined}
-        data-leads={card?.leads ? 'true' : undefined}
+        data-dragging={drag?.key === key ? 'true' : undefined}
+        data-following={card && follows(card) ? 'true' : undefined}
+        data-target={target === key ? 'true' : undefined}
+        data-leads={card?.leads || lead?.cards.some((held) => held.leads) ? 'true' : undefined}
         data-unknown={card && card.value == null ? 'true' : undefined}
         data-testid={lead ? 'table-lead' : 'table-card'}
       >
         {#if lead?.job}
           {@const job = lead.job}
-          <div class="pc-table-job">
+          <!-- Dragging is a shortcut: picking a town from each hand compares them too. -->
+          <!-- svelte-ignore a11y_no_static_element_interactions -->
+          <div
+            class="pc-table-job"
+            style:translate={drag?.key === key ? `${drag.x}px ${drag.y}px` : undefined}
+            style:rotate={drag?.key === key ? `${drag.tilt * 0.5}deg` : undefined}
+            onpointerdown={(event) => pressed(event, key, true)}
+            onpointermove={moved}
+            onpointerup={released}
+            onpointercancel={released}
+          >
             <h2 class="pc-display">{job.title}</h2>
             <p>{job.address}</p>
             <div class="pc-table-step" role="group" aria-label={`Salary for ${job.title}`}>
@@ -355,8 +418,10 @@
           >
             <span
               class="pc-table-card"
-              style:translate={drag?.name === card.name ? `${drag.x}px ${drag.y}px` : undefined}
-              style:rotate={drag?.name === card.name ? `${drag.tilt}deg` : undefined}
+              style:translate={drag && (drag.key === key || follows(card))
+                ? `${drag.x}px ${drag.y}px`
+                : undefined}
+              style:rotate={drag?.key === key ? `${drag.tilt}deg` : undefined}
             >
               <span class="pc-table-photo"
                 ><CityPicture city={card.input.city} sizes="16rem" /></span
@@ -370,7 +435,16 @@
                 /></span
               >
               <span class="pc-table-name pc-display">{shortName(card.name)}</span>
-              <span class="pc-table-left">{leftLine(card)}</span>
+              {#if tab === 'job'}
+                <span class="pc-table-figure pc-display"
+                  >{#if left(card) == null}<small>No rent estimate</small>{:else}{money(
+                      left(card)
+                    )}<small>left</small>{/if}</span
+                >
+                <span class="pc-table-beside">{under(card)}</span>
+              {:else}
+                <span class="pc-table-beside">{beside(card)}</span>
+              {/if}
             </span>
             <span class="pc-table-bar"></span>
             <span class="pc-table-words">
@@ -393,9 +467,11 @@
       {#if picked}
         {shortName(picked.name)} is picked. Now pick the city to put beside it.
       {:else}
-        <span class="pc-table-hint-drag">Drop one card on another, or pick two,</span><span
-          class="pc-table-hint-tap">Tap two cities</span
-        > to see them side by side.
+        <span class="pc-table-hint-drag"
+          >{hands.filter((hand) => hand.job && hand.cards.length).length > 1
+            ? 'Drop one card or job on another, or pick two cards,'
+            : 'Drop one card on another, or pick two,'}</span
+        ><span class="pc-table-hint-tap">Tap two cities</span> to see them side by side.
       {/if}
     </p>
   {/if}
@@ -413,12 +489,28 @@
     flex-direction: column;
     overflow: hidden;
     padding: 0 max(3rem, calc((100% - 96rem) / 2)) 1.25rem;
-    background: var(--pink);
-    color: var(--navy);
+    background: var(--navy);
+    color: #fff;
   }
-  .pc-table button:focus-visible,
-  .pc-table a:focus-visible {
-    outline: 3px solid var(--navy);
+  /* The bar and the search use light ink here, and what is on white keeps its own. */
+  .pc-table-top,
+  .pc-table-add {
+    --navy: #fff;
+    --muted: var(--mist);
+  }
+  .pc-table-top :global(:is(.pc-btn, .pc-seg, .pc-brand svg)),
+  .pc-table-add :global(.pc-search-pop) {
+    --navy: #17263b;
+    --muted: #4d5b6e;
+  }
+  .pc-table-top :global(.pc-seg button[aria-pressed='true']) {
+    background: var(--navy-3);
+  }
+  .pc-table-add :global(input::placeholder) {
+    color: #9fb0c6;
+  }
+  .pc-table :global(:focus-visible) {
+    outline: 3px solid #fff;
     outline-offset: 3px;
   }
   .pc-table-head {
@@ -435,46 +527,66 @@
     font-weight: 800;
     line-height: 1;
   }
+  h1[data-small='true'] {
+    align-self: center;
+    color: var(--mist);
+    font-size: 1.625rem;
+    font-weight: 700;
+  }
   .pc-table-brief {
     width: 100%;
     margin: 0;
-    font-size: 1.25rem;
-    font-weight: 600;
-    line-height: 1.35;
+  }
+  .pc-table-answer,
+  .pc-table-rest {
+    display: block;
+  }
+  .pc-table-answer {
+    font-size: clamp(2rem, 3.5vw, 3.25rem);
+    font-weight: 800;
+    line-height: 1.02;
+    text-wrap: balance;
+  }
+  .pc-table-answer strong {
+    color: var(--pink);
+    font-weight: inherit;
+  }
+  .pc-table-rest {
+    margin-top: 0.375rem;
+    color: var(--mist);
+    font-size: 1.125rem;
   }
   .pc-table-tools {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-start;
     gap: 0.75rem 1.5rem;
-    padding-top: 0.5rem;
   }
   .pc-table-tabs {
     display: flex;
     overflow: hidden;
     border-radius: 999px;
-    background: #fff;
+    background: var(--navy-3);
   }
   .pc-table-tabs button {
     min-height: 2.75rem;
     padding: 0 1rem;
     border: 0;
     background: transparent;
-    color: var(--navy);
+    color: #fff;
     font-size: 0.9375rem;
     font-weight: 600;
     white-space: nowrap;
     cursor: pointer;
   }
   .pc-table-tabs button:hover {
-    background: var(--pink-soft);
+    background: #3b5578;
   }
   .pc-table-tabs button[aria-pressed='true'] {
-    background: var(--navy);
-    color: #fff;
+    background: var(--pink);
+    color: var(--navy);
   }
   .pc-table-tabs button:focus-visible {
-    outline-color: var(--pink);
     outline-offset: -5px;
   }
   .pc-table-add {
@@ -497,8 +609,11 @@
   li:focus-within {
     z-index: 4;
   }
-  li[data-dragging] {
+  li[data-following] {
     z-index: 5;
+  }
+  li[data-dragging] {
+    z-index: 6;
   }
   .pc-table-pick {
     display: grid;
@@ -526,7 +641,8 @@
     padding: 0.4375rem 0.4375rem 0.625rem;
     border-radius: 6px;
     background: #fff;
-    box-shadow: 0 14px 26px -10px rgb(90 40 54 / 75%);
+    color: var(--navy);
+    box-shadow: 0 14px 26px -10px rgb(0 0 0 / 70%);
     transition:
       translate 380ms cubic-bezier(0.3, 1.45, 0.5, 1),
       rotate 260ms ease-out,
@@ -537,6 +653,16 @@
     transition:
       rotate 120ms ease-out,
       scale 200ms ease-out;
+  }
+  /* A job's towns trail a little behind it, and all spring back together. */
+  li[data-following] .pc-table-card {
+    transition:
+      translate 160ms ease-out,
+      rotate 260ms ease-out;
+  }
+  li[data-leads] .pc-table-card,
+  li[data-leads] .pc-table-job {
+    background: var(--pink);
   }
   .pc-table-photo {
     display: block;
@@ -549,10 +675,11 @@
     top: -1.125rem;
     left: -1.125rem;
     rotate: -10deg;
-    filter: drop-shadow(0 3px 5px rgb(90 40 54 / 45%));
+    filter: drop-shadow(0 3px 5px rgb(0 0 0 / 35%));
   }
   .pc-table-name,
-  .pc-table-left {
+  .pc-table-figure,
+  .pc-table-beside {
     display: block;
     overflow: hidden;
     padding: 0 0.25rem;
@@ -561,22 +688,28 @@
   }
   .pc-table-name {
     padding-top: 0.5rem;
-    font-size: 1.25rem;
+    font-size: 1.125rem;
     font-weight: 700;
     line-height: 1.15;
   }
-  .pc-table-left {
+  .pc-table-figure {
+    font-size: 1.875rem;
+    font-weight: 800;
+    line-height: 1.05;
+  }
+  .pc-table-beside {
+    min-height: 1.3em;
     font-size: 0.875rem;
     line-height: 1.3;
   }
   .pc-table-bar {
-    background: #fff;
+    background: var(--mist);
   }
   li[data-leads] .pc-table-bar {
-    background: var(--navy);
+    background: var(--pink);
   }
   li[data-unknown] .pc-table-bar {
-    background: rgb(255 255 255 / 45%);
+    background: var(--navy-3);
   }
   .pc-table-value,
   .pc-table-under {
@@ -586,10 +719,11 @@
     white-space: nowrap;
   }
   .pc-table-value {
-    font-size: 1.75rem;
+    font-size: 2.25rem;
     font-weight: 800;
     line-height: 1.1;
   }
+  .pc-table-figure small,
   .pc-table-value small {
     margin-left: 0.25rem;
     font-family: var(--font-sans);
@@ -623,14 +757,14 @@
     width: clamp(6rem, 22vw, 15rem);
     aspect-ratio: 1;
     margin: 0 -0.75rem;
-    border: 2px dashed var(--navy);
+    border: 2px dashed #8ea2bd;
     border-radius: 8px;
-    background: rgb(255 255 255 / 35%);
+    background: var(--navy-2);
     rotate: -8deg;
   }
   .pc-table-blank i:nth-child(2) {
     z-index: 1;
-    background: #fad3da;
+    background: var(--navy-3);
     rotate: 0deg;
     translate: 0 -0.75rem;
   }
@@ -641,9 +775,12 @@
   .pc-table-job {
     padding: 1rem 1.125rem 0.875rem;
     border-radius: 8px;
-    background: var(--navy);
-    box-shadow: 0 14px 26px -10px rgb(90 40 54 / 80%);
-    color: #fff;
+    background: var(--mist);
+    box-shadow: 0 14px 26px -10px rgb(0 0 0 / 70%);
+    color: var(--navy);
+    transition:
+      translate 380ms cubic-bezier(0.3, 1.45, 0.5, 1),
+      rotate 260ms ease-out;
     animation: pc-table-appear 320ms ease-out backwards;
   }
   .pc-table-job h2,
@@ -657,7 +794,6 @@
   .pc-table-job p {
     overflow: hidden;
     margin: 0.25rem 0 0;
-    color: var(--mist);
     font-size: 0.875rem;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -670,7 +806,7 @@
     margin-top: 0.625rem;
   }
   .pc-table-step strong {
-    font-size: 1.625rem;
+    font-size: 1.875rem;
     font-weight: 800;
   }
   .pc-table-step button {
@@ -679,7 +815,7 @@
     flex: none;
     border: 0;
     border-radius: 50%;
-    background: var(--navy-3);
+    background: var(--navy);
     color: #fff;
     font-size: 1.25rem;
     line-height: 1;
@@ -690,7 +826,7 @@
     background: #3b5578;
   }
   .pc-table-step button:focus-visible {
-    outline-color: #fff;
+    outline-color: var(--navy);
   }
   .pc-table-step button:disabled {
     opacity: 0.4;
@@ -702,15 +838,15 @@
     place-items: center;
     margin-top: 0.75rem;
     padding: 0.75rem;
-    border: 2px dashed var(--navy);
+    border: 2px dashed #8ea2bd;
     border-radius: 8px;
-    color: var(--navy);
+    color: #fff;
     font-weight: 600;
     text-align: center;
     text-decoration: none;
   }
   .pc-table-empty:hover {
-    background: rgb(255 255 255 / 35%);
+    background: var(--navy-2);
   }
 
   @media (max-width: 1280px) {
@@ -729,7 +865,7 @@
     [data-tab='ranked'] {
       /* The bars are sized from this box, so they mustn't push it in return. */
       contain: size;
-      min-height: 24rem;
+      min-height: 26rem;
       grid-auto-columns: minmax(0, 13rem);
       grid-auto-flow: column;
       align-items: end;
@@ -752,7 +888,7 @@
       grid-area: 2 / 1;
     }
     .pc-table-bar {
-      height: max(4.75rem, var(--share) * var(--room));
+      height: max(5.25rem, var(--share) * var(--room));
       border-radius: 6px 6px 0 0;
       transition: height 520ms cubic-bezier(0.22, 1, 0.36, 1);
     }
@@ -761,7 +897,10 @@
       padding: 0.75rem 0.375rem 0;
       text-align: center;
     }
-    li[data-leads] .pc-table-words {
+    .pc-table-words {
+      color: var(--navy);
+    }
+    li[data-unknown] .pc-table-words {
       color: #fff;
     }
 
@@ -790,6 +929,18 @@
     }
     .pc-table-job {
       rotate: -1.5deg;
+      cursor: grab;
+      touch-action: pan-y;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    li[data-dragging] .pc-table-job {
+      cursor: grabbing;
+      transition: rotate 120ms ease-out;
+    }
+    li[data-target] .pc-table-job {
+      outline: 4px solid #fff;
+      rotate: 0deg;
     }
     li:nth-child(even) .pc-table-job {
       rotate: 1.5deg;
@@ -814,7 +965,8 @@
     }
     li[data-target] .pc-table-pick .pc-table-card,
     li .pc-table-pick[aria-pressed='true'] .pc-table-card {
-      outline: 4px solid var(--navy);
+      outline: 4px solid #fff;
+      outline-offset: 2px;
       scale: 1.05;
       rotate: 0deg;
     }
@@ -832,8 +984,8 @@
       min-height: calc(100svh - 3.5rem);
       padding: 0 1rem 1.25rem;
     }
-    .pc-table-brief {
-      font-size: 1.0625rem;
+    .pc-table-rest {
+      font-size: 1rem;
     }
     .pc-table-tools,
     .pc-table-add {
@@ -867,7 +1019,7 @@
       touch-action: manipulation;
     }
     .pc-table-pick[aria-pressed='true'] {
-      background: rgb(255 255 255 / 45%);
+      background: var(--navy-3);
     }
     .pc-table-card,
     .pc-table-words {
@@ -895,16 +1047,25 @@
       width: 100%;
       height: auto;
     }
-    .pc-table-left {
+    .pc-table-figure,
+    .pc-table-beside {
       display: none;
     }
     .pc-table-name {
       padding: 0;
+      color: #fff;
+      font-size: 1.25rem;
       grid-area: 1 / 2;
     }
     .pc-table-value {
       grid-area: 1 / 3;
-      font-size: 1.25rem;
+      font-size: 1.5rem;
+    }
+    li[data-leads] .pc-table-value {
+      color: var(--pink);
+    }
+    li[data-leads] .pc-table-card {
+      background: none;
     }
     .pc-table-under {
       margin: 0;

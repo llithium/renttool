@@ -123,7 +123,7 @@ describe('the sentence over the hands', () => {
         'A',
         'B'
       )
-    ).toMatch(/^A job: Cheap leaves the most, \$[\d,]+ a month, \$200 more than Dear\.$/);
+    ).toMatch(/^Cheap leaves the most for A job: \$[\d,]+ a month, \$200 more than Dear\.$/);
   });
 
   it('says so when jobs tie or have nothing to compare', () => {
