@@ -175,6 +175,13 @@ test('ranks the cards by the figure you choose', async ({ page }) => {
   await expect(cards.nth(1)).toContainText('Sandy');
   await expect(cards.nth(2)).toContainText('No job');
 
+  await page.getByRole('button', { name: 'Per hour', exact: true }).click();
+  await expect(page.getByTestId('decision-brief')).toHaveText(
+    /^Murray leaves the most for your time: \$\d+\.\d\d an hour, \$\d+\.\d\d more than Sandy\..*40-hour week/
+  );
+  await expect(cards.nth(0)).toContainText('14 min drive');
+  await expect(cards.nth(2)).toContainText('No job');
+
   await page.getByRole('button', { name: 'Rent', exact: true }).click();
   await expect(page.getByTestId('decision-brief')).toContainText('has the lowest rent');
   await settled(page);

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { analyzeComparison } from './decision';
-import { driveSentence, faceOff, rankCards, type TableCard } from './cardTable';
+import {
+  driveSentence,
+  faceOff,
+  hourSentence,
+  leftPerHour,
+  rankCards,
+  type TableCard
+} from './cardTable';
 import { DEFAULT_PLANNING_OPTIONS } from '$lib/planning';
 import type { City } from '$lib/types';
 
@@ -80,6 +87,39 @@ describe('the shortest drive', () => {
     );
     expect(say(['Alpha', 1_000, 60_000, 18], ['Beta', 1_000, 60_000, 18])).toBe(
       'Alpha and Beta tie for the shortest drive at 18 min.'
+    );
+    expect(say(['Alpha', 1_000, 60_000])).toMatch(/^Pick towns/);
+  });
+});
+
+describe('what is left for each hour', () => {
+  it('spreads the money left over the work and the drive both ways', () => {
+    const [card] = cards(['Alpha', 1_000, 60_000, 30]);
+    // Eight hours and an hour of driving, five days a week.
+    const hours = (9 * 5 * 52) / 12;
+    expect(leftPerHour(card)).toBeCloseTo(card.view.metrics.after.number! / hours, 2);
+  });
+
+  it('lets a short drive beat a little more money', () => {
+    const table = cards(
+      ['Alpha', 1_000, 60_000, 45],
+      ['Beta', 1_050, 60_000, 10],
+      ['Gamma', 900, 60_000],
+      ['Delta', null, 60_000, 5]
+    );
+    expect(names(rankCards(table, 'afterRent'))[0]).toBe('Gamma');
+    const ranked = rankCards(table, 'hour');
+    expect(names(ranked)).toEqual(['Beta', 'Alpha', 'Gamma', 'Delta']);
+    expect(ranked.slice(2).map((card) => card.label)).toEqual(['No job', 'No estimate']);
+    expect(hourSentence(ranked)).toMatch(
+      /^Beta leaves the most for your time: \$\d+\.\d\d an hour, \$\d+\.\d\d more than Alpha\.$/
+    );
+  });
+
+  it('names a tie, or what to do', () => {
+    const say = (...rows: Row[]) => hourSentence(rankCards(cards(...rows), 'hour'));
+    expect(say(['Alpha', 1_000, 60_000, 18], ['Beta', 1_000, 60_000, 18])).toMatch(
+      /^Alpha and Beta tie for your time at /
     );
     expect(say(['Alpha', 1_000, 60_000])).toMatch(/^Pick towns/);
   });

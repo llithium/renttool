@@ -4,8 +4,11 @@ import type { PlanningOptions } from '$lib/planning';
 import type { ComparisonEntry, ComparisonEntryInput, DecisionCriterion } from './decision';
 import { shortName } from './brief';
 
-/** What the cards can be ranked by: the decision criteria, or the drive to a saved job. */
-export type TableOrder = DecisionCriterion | 'drive';
+/**
+ * What the cards can be ranked by: the decision criteria, the drive to a saved
+ * job, or what's left for each hour the job takes, drive included.
+ */
+export type TableOrder = DecisionCriterion | 'drive' | 'hour';
 
 /** One city's card: its figures, and the job it was picked for, if any. */
 export interface TableCard {
@@ -25,15 +28,37 @@ export interface RankedCard extends TableCard {
 }
 
 const minutes = (value: number) => `${value} min`;
+const cents = (value: number) => `${value < 0 ? '-' : ''}$${Math.abs(value).toFixed(2)}`;
+
+const WORK_DAYS_A_MONTH = (5 * 52) / 12;
+const WORK_HOURS_A_DAY = 8;
+
+/** Money left a month over the hours a full-time job takes, with the drive there and back. */
+export function leftPerHour(card: TableCard): number | null {
+  const left = card.view.metrics.after.number;
+  if (left == null || card.driveMinutes == null) return null;
+  const hours = WORK_DAYS_A_MONTH * (WORK_HOURS_A_DAY + (2 * card.driveMinutes) / 60);
+  return Math.round((left / hours) * 100) / 100;
+}
 
 function measure(card: TableCard, order: TableOrder): number | null {
   if (order === 'drive') return card.driveMinutes;
+  if (order === 'hour') return leftPerHour(card);
   if (order === 'rent') return card.view.metrics.selectedRent.number;
   if (order === 'takeHome') return card.view.metrics.takehome.number;
   return card.view.metrics.after.number;
 }
 
 const lowestFirst = (order: TableOrder) => order === 'rent' || order === 'drive';
+
+function describe(card: TableCard, order: TableOrder, value: number | null): string {
+  if (value == null) {
+    if ((order !== 'drive' && order !== 'hour') || card.driveMinutes != null) return 'No estimate';
+    return card.job ? 'Not timed' : 'No job';
+  }
+  if (order === 'drive') return minutes(value);
+  return order === 'hour' ? cents(value) : money(value);
+}
 
 /** The cards best first, with the ones missing a figure at the end. */
 export function rankCards(cards: readonly TableCard[], order: TableOrder): RankedCard[] {
@@ -51,16 +76,7 @@ export function rankCards(cards: readonly TableCard[], order: TableOrder): Ranke
       ...card,
       name: card.view.city.name,
       value,
-      label:
-        value == null
-          ? order === 'drive'
-            ? card.job
-              ? 'Not timed'
-              : 'No job'
-            : 'No estimate'
-          : order === 'drive'
-            ? minutes(value)
-            : money(value),
+      label: describe(card, order, value),
       share: value == null ? 0 : Math.max(0, value) / tallest,
       leads: value != null && value === best
     }));
@@ -79,6 +95,20 @@ export function driveSentence(ranked: readonly RankedCard[]): string {
     next
       ? `, ${minutes(next.driveMinutes! - first.driveMinutes!)} less than ${shortName(next.name)}`
       : ''
+  }.`;
+}
+
+/** "Murray leaves the most for your time: $15.86 an hour, $0.82 more than Sandy." */
+export function hourSentence(ranked: readonly RankedCard[]): string {
+  const known = ranked.flatMap(({ name, value }) => (value == null ? [] : [{ name, value }]));
+  if (!known.length) return 'Pick towns for a saved job to see what each leaves for your time.';
+  const [first] = known;
+  const leaders = known.filter(({ value }) => value === first.value);
+  if (leaders.length > 1)
+    return `${leaders.map(({ name }) => shortName(name)).join(' and ')} tie for your time at ${cents(first.value)} an hour.`;
+  const next = known[1];
+  return `${shortName(first.name)} leaves the most for your time: ${cents(first.value)} an hour${
+    next ? `, ${cents(first.value - next.value)} more than ${shortName(next.name)}` : ''
   }.`;
 }
 
@@ -165,6 +195,7 @@ export function faceOff(
       row('Take-home', (card) => card.view.metrics.takehome.number, money, 'high'),
       row('Salary, per year', (card) => card.view.salary, money, 'high'),
       row('Drive to the job', (card) => card.driveMinutes, minutes, 'low'),
+      row('Left per hour, with the drive', leftPerHour, cents, 'high'),
       row(
         'Everyday prices',
         (card) => card.view.metrics.prices.number,

@@ -6,6 +6,7 @@
   import { briefSentence, shortName } from '$lib/compare/brief';
   import {
     driveSentence,
+    hourSentence,
     rankCards,
     type RankedCard,
     type TableCard,
@@ -68,7 +69,11 @@
   let chosen = $state<Tab>('job');
   let hasDrives = $derived(cards.some((card) => card.driveMinutes != null));
   let tab = $derived<Tab>(
-    chosen === 'job' && jobs.length ? 'job' : chosen === 'drive' && hasDrives ? 'drive' : criterion
+    chosen === 'job' && jobs.length
+      ? 'job'
+      : (chosen === 'drive' || chosen === 'hour') && hasDrives
+        ? chosen
+        : criterion
   );
   let order = $derived<TableOrder>(tab === 'job' ? 'afterRent' : tab);
   let ranked = $derived(rankCards(cards, order));
@@ -76,13 +81,17 @@
     ...(jobs.length ? [{ key: 'job' as const, label: 'By job' }] : []),
     { key: 'afterRent', label: 'Money left' },
     { key: 'rent', label: 'Rent' },
-    { key: 'takeHome', label: 'Take-home' },
-    ...(hasDrives ? [{ key: 'drive' as const, label: 'Drive' }] : [])
+    ...(hasDrives
+      ? [
+          { key: 'drive' as const, label: 'Drive' },
+          { key: 'hour' as const, label: 'Per hour' }
+        ]
+      : [])
   ]);
 
   function choose(next: Tab) {
     chosen = next;
-    if (next !== 'job' && next !== 'drive') criterion = next;
+    if (next !== 'job' && next !== 'drive' && next !== 'hour') criterion = next;
   }
 
   // One list for both looks, so a card glides from its hand to its bar and back.
@@ -145,14 +154,16 @@
       ? handsSentence(hands)
       : tab === 'drive'
         ? driveSentence(ranked)
-        : briefSentence(analysis, tab)
+        : tab === 'hour'
+          ? hourSentence(ranked)
+          : briefSentence(analysis, tab)
   );
   // The answer is set large with its figure picked out, and how far ahead it is goes under it.
   let answer = $derived.by(() => {
     const [, main, rest] =
-      /^(.*), ((?:\$[\d,]+|\d+ min) (?:more|less) than .*)$/.exec(sentence) ?? [];
+      /^(.*), ((?:\$[\d,.]+|\d+ min) (?:more|less) than .*)$/.exec(sentence) ?? [];
     const [, before, figure, after] =
-      /^(.*?)(\$\d[\d,]*|\d+ min)(.*)$/.exec(main ?? sentence) ?? [];
+      /^(.*?)(\$\d[\d,]*(?:\.\d\d)?|\d+ min)(.*)$/.exec(main ?? sentence) ?? [];
     return figure ? { before, figure, after, rest } : { before: sentence };
   });
 
@@ -160,10 +171,12 @@
   const stepped = (salary: number, by: number) => Math.min(MAX_SALARY, Math.max(STEP, salary + by));
 
   const unit = $derived(
-    { afterRent: 'left a month', rent: 'a month', takeHome: 'a month', drive: '' }[order]
+    { afterRent: 'left a month', rent: 'a month', takeHome: 'a month', drive: '', hour: 'an hour' }[
+      order
+    ]
   );
   const under = (card: RankedCard) =>
-    tab === 'job' && card.job
+    (tab === 'job' || tab === 'hour') && card.job
       ? card.driveMinutes == null
         ? ''
         : `${card.driveMinutes} min drive`
@@ -337,7 +350,11 @@
           >{answer.before}{#if answer.figure}<strong>{answer.figure}</strong
             >{answer.after}{/if}</span
         >{#if answer.rest}<span class="sr-only">,</span>
-          <span class="pc-table-rest">{answer.rest}</span>{/if}
+          <span class="pc-table-rest">{answer.rest}</span>{/if}{#if tab === 'hour'}
+          <span class="pc-table-rest"
+            >That's your money left, spread over a 40-hour week plus the drive there and back.</span
+          >
+        {/if}
       </p>
     {/if}
   </div>
