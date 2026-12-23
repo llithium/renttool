@@ -114,6 +114,29 @@ test('finds towns within a drive of a job and reads their rent against the offer
   // The search lives in the link, so it can be bookmarked.
   await expect(page).toHaveURL(/job=Salt\+Palace.*jlat=40\.7608.*jlng=-111\.891.*drive=30/);
 
+  // Each town's Zillow link carries the same job, limit, and traffic choice.
+  const zillow = rows
+    .nth(1)
+    .getByRole('link', { name: /^Zillow, under \$[\d,]+\s+rentals in Murray/ });
+  const zillowState = async () =>
+    JSON.parse(new URL((await zillow.getAttribute('href'))!).searchParams.get('searchQueryState')!);
+  expect(await zillow.getAttribute('href')).toContain('https://www.zillow.com/murray-ut/rentals/');
+  expect(await zillowState()).toMatchObject({
+    commuteLat: JOB.lat,
+    commuteLng: JOB.lng,
+    filterState: {
+      beds: { min: 1, max: 1 },
+      comDest: { value: JOB.label },
+      comMax: { value: 30 },
+      comTime: { value: 'offPeak' }
+    }
+  });
+  await page.getByRole('button', { name: 'Rush hour' }).click();
+  await expect(rows).toHaveCount(2);
+  expect((await zillowState()).filterState.comTime).toEqual({ value: 'rushHour' });
+  await page.getByRole('button', { name: 'No traffic' }).click();
+  await expect(rows).toHaveCount(3);
+
   // Best balance weighs rent and drive time together.
   const sortGroup = page.getByRole('group', { name: 'Sort towns' });
   await expect(sortGroup.getByRole('button')).toHaveText([
@@ -142,7 +165,7 @@ test('finds towns within a drive of a job and reads their rent against the offer
   );
 
   // Opening a town carries the job to its city page.
-  await rows.first().getByRole('link', { name: 'Salt Lake City' }).click();
+  await rows.first().getByRole('link', { name: 'Salt Lake City', exact: true }).click();
   await expect(page).toHaveURL(/\/city\?/);
   await expect(page.getByRole('heading', { level: 1, name: 'Salt Lake City' })).toBeVisible();
 });

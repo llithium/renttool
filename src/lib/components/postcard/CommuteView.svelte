@@ -22,6 +22,7 @@
   import { housingRent, rentCeiling } from '$lib/planning';
   import { housingWords, readRent } from '$lib/postcard';
   import { markerPresentation } from '$lib/map/markers';
+  import { buildZillowLink, type ListingCommute } from '$lib/searchLinks';
   import { jobTitle, MAX_SAVED_JOBS, type SavedJob } from '$lib/jobs';
   import TopBar from './TopBar.svelte';
   import JobName from './JobName.svelte';
@@ -113,6 +114,11 @@
       : baseCeiling;
   }
 
+  /** This search as Zillow's commute filter, timed the way the list is. */
+  let listingCommute = $derived<ListingCommute | null>(
+    job ? { label: job.label, lat: job.lat, lng: job.lng, maximum, rushHour: rush != null } : null
+  );
+
   let rows = $derived(
     towns.map((town) => {
       const known = presentation.cityByName(town.label);
@@ -125,6 +131,7 @@
         rent,
         ceiling,
         reading,
+        zillow: buildZillowLink(town, ceiling, housing, listingCommute),
         checking: pendingRents.includes(town.label)
       };
     })
@@ -594,6 +601,7 @@
             {baseCeiling != null
               ? `The dark tick is your ceiling for ${words.short.toLowerCase()} rent.`
               : 'Add a salary to see what fits.'}
+            Zillow opens to rentals within the same drive.
             {sort === 'balance'
               ? 'Best balance counts rent and drive time equally, each scaled from the best to the worst town here.'
               : ''}
@@ -706,6 +714,10 @@
                             : `Add to ${title}`
                           : 'Compare'}
                 </button>
+                <a class="pc-cm-zillow" href={row.zillow.url} target="_blank" rel="noopener"
+                  >{row.zillow.capDescription ? `Zillow, ${row.zillow.capDescription}` : 'Zillow'}
+                  <span class="sr-only">rentals in {row.town.label}</span></a
+                >
               </div>
             </li>
           {/each}
@@ -1149,7 +1161,23 @@
     background: var(--navy);
   }
   .pc-cm-action {
-    text-align: right;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.25rem;
+  }
+  .pc-cm-zillow {
+    padding: 0.25rem 0.875rem;
+    color: var(--navy);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-color: #c5cdd5;
+    text-underline-offset: 3px;
+    white-space: nowrap;
+  }
+  .pc-cm-zillow:hover {
+    text-decoration-color: var(--navy);
   }
   .pc-cm-more {
     display: flex;
@@ -1179,7 +1207,8 @@
     }
     .pc-cm-action {
       grid-column: 1 / -1;
-      text-align: left;
+      flex-flow: row wrap;
+      align-items: center;
     }
     .pc-cm-time {
       min-width: 7rem;
