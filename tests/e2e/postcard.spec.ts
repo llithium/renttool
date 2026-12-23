@@ -319,10 +319,7 @@ test('builds a postcard rack, ranks it, edits an offer, and removes a city', asy
   await expect(page.getByRole('heading', { name: 'Two offers, side by side' })).toBeVisible();
   await expect(page.getByTestId('decision-brief')).toContainText('leaves the most');
 
-  await page
-    .getByRole('group', { name: 'Decision brief' })
-    .getByRole('combobox')
-    .selectOption('rent');
+  await page.getByRole('button', { name: 'Lowest 1-bed rent' }).click();
   await expect(page.getByTestId('decision-brief')).toHaveText(
     `Salt Lake City has the lowest rent: ${dollars(RENTS[SLC].r1)} a month, ${dollars(
       RENTS['Boise, ID'].r1 - RENTS[SLC].r1

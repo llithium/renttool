@@ -2,13 +2,9 @@
   import { onMount, untrack } from 'svelte';
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
-  import {
-    analyzeComparison,
-    DECISION_CRITERIA,
-    type DecisionCriterion
-  } from '$lib/compare/decision';
+  import { analyzeComparison, type DecisionCriterion } from '$lib/compare/decision';
   import { analyzeSalaryEquivalence } from '$lib/compare/salaryEquivalence';
-  import { briefSentence, criterionLabel, shortName } from '$lib/compare/brief';
+  import { criterionLabel, shortName } from '$lib/compare/brief';
   import { cityHref } from '$lib/compare/links';
   import { createCompareSalaries } from '$lib/compare/salaries.svelte';
   import { rentPlanPresentation as plan } from '$lib/rentPlanPresentation.svelte';
@@ -19,6 +15,7 @@
   import TopBar from '$lib/components/postcard/TopBar.svelte';
   import HousingToggle from '$lib/components/postcard/HousingToggle.svelte';
   import PlaceSearch from '$lib/components/postcard/PlaceSearch.svelte';
+  import CardTable from '$lib/components/postcard/CardTable.svelte';
   import RackCard from '$lib/components/postcard/RackCard.svelte';
   import MonthlyAmountInput from '$lib/components/ui/MonthlyAmountInput.svelte';
   import CostsSection from '$lib/components/postcard/CostsSection.svelte';
@@ -80,6 +77,19 @@
         .filter((pair) => pair.input.jobId === job.id)
         .map((pair) => ({ ...pair, town: townInArea(towns, pair.view.city.name) }));
       return { job, index, area, towns, summary: summarizeJobArea(towns), members };
+    })
+  );
+  // The same cities as loose cards, to rank and set side by side.
+  let tableCards = $derived(
+    paired.map(({ view, input }) => {
+      const group = jobViews.find(({ job }) => job.id === input.jobId);
+      const town = group?.members.find((member) => member.input === input)?.town;
+      return {
+        view,
+        input,
+        job: group ? { id: group.job.id, title: jobTitle(group.job) } : null,
+        driveMinutes: town?.minutes ?? null
+      };
     })
   );
   let loose = $derived(
@@ -266,21 +276,18 @@
             : 'shared two-bedroom'}
         uses.
       </p>
-      {#if count >= 2}
-        <div class="pc-cmp-brief" role="group" aria-label="Decision brief" id="decision-heading">
-          <label
-            ><span>Rank by</span><select bind:value={criterion}
-              >{#each DECISION_CRITERIA as option (option.key)}<option value={option.key}
-                  >{criterionLabel(option.key, housing)}</option
-                >{/each}</select
-            ></label
-          >
-          <p class="pc-display" data-testid="decision-brief" aria-live="polite">
-            {briefSentence(analysis, criterion)}
-          </p>
-        </div>
-      {/if}
     </section>
+
+    {#if count >= 2}
+      <CardTable
+        cards={tableCards}
+        {analysis}
+        bind:criterion
+        {housing}
+        options={plan.options}
+        {hrefFor}
+      />
+    {/if}
 
     {#snippet rackCard(
       view: ViewEntry,
@@ -600,43 +607,6 @@
     font-weight: 800;
     line-height: 0.92;
   }
-  .pc-cmp-brief {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 1rem 1.75rem;
-    margin-top: 1.75rem;
-    padding: 1.375rem 1.75rem;
-    border-radius: 8px;
-    background: var(--navy);
-    color: #fff;
-  }
-  .pc-cmp-brief label {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    font-size: 0.9375rem;
-  }
-  .pc-cmp-brief select {
-    height: 2.75rem;
-    padding: 0 0.875rem;
-    border: 0;
-    border-radius: 999px;
-    background: var(--pink);
-    color: var(--navy);
-    font-weight: 600;
-  }
-  .pc-cmp-brief select:focus-visible {
-    outline-color: #fff;
-  }
-  .pc-cmp-brief p {
-    min-width: 17.5rem;
-    flex: 1;
-    margin: 0;
-    font-size: 1.625rem;
-    font-weight: 700;
-    line-height: 1.2;
-  }
   .pc-cmp-rack {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
@@ -896,13 +866,6 @@
   @media (max-width: 600px) {
     .pc-cmp-title {
       font-size: 3rem;
-    }
-    .pc-cmp-brief {
-      padding: 1.125rem;
-    }
-    .pc-cmp-brief p {
-      min-width: 0;
-      font-size: 1.25rem;
     }
     .pc-cmp-money,
     .pc-cmp-dots {

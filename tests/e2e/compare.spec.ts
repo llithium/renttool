@@ -1,0 +1,166 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+
+const SLC = 'Salt Lake City, UT';
+
+const town = (city: string, lat: number, lng: number, miles: number, minutes: number) => ({
+  label: `${city}, UT`,
+  city,
+  state: 'UT',
+  lat,
+  lng,
+  miles,
+  minutes,
+  pop: 50_000
+});
+
+/** Two towns picked for one saved job, and Boise and San Francisco on their own. */
+function compareLink(): string {
+  const search = new URLSearchParams({ salary: '58000' });
+  search.append(
+    'saved-job',
+    JSON.stringify({
+      id: 'slcjob',
+      label: '222 S Main St, Salt Lake City, Utah',
+      place: SLC,
+      lat: 40.7634,
+      lng: -111.8911,
+      drive: 30,
+      traffic: 'none',
+      salary: 58_000
+    })
+  );
+  for (const name of ['Murray, UT', 'Sandy, UT']) {
+    search.append('compare', name);
+    search.append('compare-job', JSON.stringify({ name, job: 'slcjob' }));
+  }
+  for (const name of ['San Francisco, CA', 'Boise, ID']) search.append('compare', name);
+  return `/compare?${search}`;
+}
+
+async function openCompare(page: Page) {
+  await page.goto(compareLink());
+  await page.waitForFunction(() => document.querySelector('main')?.dataset.hydrated === 'true');
+  await expect(page.getByTestId('table-card')).toHaveCount(4);
+  await expect(page.getByRole('button', { name: 'Shortest drive' })).toBeVisible();
+  await settled(page);
+}
+
+async function settled(page: Page) {
+  await page.waitForFunction(() =>
+    document.getAnimations().every((animation) => animation.playState !== 'running')
+  );
+}
+
+async function expectAccessible(page: Page) {
+  await settled(page);
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations.filter((v) => ['serious', 'critical'].includes(v.impact ?? ''))).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(
+    0
+  );
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.route('https://images.unsplash.com/**', (route) => route.abort());
+  await page.route(/^https:\/\/(upload|thumb)\.wikimedia\.org\//, (route) => route.abort());
+  await page.route('**/api/commute-towns**', (route) =>
+    route.fulfill({
+      json: {
+        towns: [town('Murray', 40.66, -111.89, 7.6, 14), town('Sandy', 40.52, -111.86, 16.8, 26)],
+        maximum: 30,
+        searched: 40,
+        rushHour: null
+      }
+    })
+  );
+});
+
+test('ranks the cards by the figure you choose', async ({ page }) => {
+  await openCompare(page);
+  const cards = page.getByTestId('table-card');
+  await expect(cards.last()).toContainText('San Francisco');
+
+  await page.getByRole('button', { name: 'Shortest drive' }).click();
+  await expect(page.getByTestId('decision-brief')).toHaveText(
+    'Murray has the shortest drive: 14 min, 12 less than Sandy.'
+  );
+  await expect(cards.nth(0)).toContainText('14 min');
+  await expect(cards.nth(1)).toContainText('Sandy');
+  await expect(cards.nth(2)).toContainText('No job');
+
+  await page.getByRole('button', { name: 'Lowest 1-bed rent' }).click();
+  await expect(page.getByTestId('decision-brief')).toContainText('has the lowest rent');
+  await settled(page);
+
+  // Every bar stands on the same floor, tallest for the dearest city.
+  const bars = await cards
+    .locator('.pc-table-bar')
+    .evaluateAll((all) => all.map((bar) => bar.getBoundingClientRect().toJSON() as DOMRect));
+  expect(new Set(bars.map((bar) => Math.round(bar.bottom))).size).toBe(1);
+  expect(bars.map((bar) => bar.height)).toEqual(
+    bars.map((bar) => bar.height).sort((a, b) => a - b)
+  );
+});
+
+test('drops one card on another to compare the two', async ({ page }) => {
+  await openCompare(page);
+  const cards = page.getByTestId('table-card');
+  await page.getByText('Drop one card on another').scrollIntoViewIfNeeded();
+  const from = (await cards.last().locator('.pc-table-card').boundingBox())!;
+  const onto = (await cards.first().locator('.pc-table-card').boundingBox())!;
+  const dialog = page.getByRole('dialog');
+
+  await page.mouse.move(from.x + 40, from.y + 40);
+  await page.mouse.down();
+  await page.mouse.move(from.x - 40, from.y + 20, { steps: 4 });
+  await page.mouse.move(onto.x + 40, onto.y + 60, { steps: 8 });
+  await expect(cards.first()).toHaveAttribute('data-target', 'true');
+  await page.mouse.up();
+  await expect(dialog.getByRole('heading')).toContainText('more a month than San Francisco');
+  await expect(dialog).toContainText('in San Francisco would come out even');
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(dialog).toHaveCount(0);
+
+  // Letting go away from the other cards puts the card back and picks nothing.
+  await page.mouse.move(from.x + 40, from.y + 40);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 50, from.y - 20, { steps: 4 });
+  await page.mouse.up();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('[data-testid="table-card"] [aria-pressed="true"]')).toHaveCount(0);
+});
+
+test('compares two cards from the keyboard', async ({ page }) => {
+  await openCompare(page);
+  const murray = page.getByRole('button', { name: /^Compare Murray, UT/ });
+  const sandy = page.getByRole('button', { name: /^Compare Sandy, UT/ });
+  await murray.press('Enter');
+  await expect(murray).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('Murray is picked.')).toBeVisible();
+  await murray.press('Escape');
+  await expect(murray).toHaveAttribute('aria-pressed', 'false');
+
+  await murray.press('Enter');
+  await sandy.press('Enter');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('row', { name: /Drive to the job/ })).toContainText('14 min');
+  // Both towns are paid by the same job, so neither can be offered more.
+  await expect(dialog).not.toContainText('would come out even');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(sandy).toBeFocused();
+});
+
+for (const width of [390, 1280]) {
+  test(`fits the screen and passes accessibility checks at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openCompare(page);
+    await expectAccessible(page);
+    await page.getByTestId('table-card').nth(0).click();
+    await expectAccessible(page);
+    await page.getByTestId('table-card').nth(1).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expectAccessible(page);
+  });
+}
