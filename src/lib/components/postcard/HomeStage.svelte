@@ -70,6 +70,7 @@
   let looking = $state(false);
   let openId = $state<string | null>(null);
   let hover = $state<string | null>(null);
+  let moved = $state(false);
   let tipAt = $state<{ x: number; y: number } | null>(null);
   let message = $state('');
   let returnTo: HTMLElement | null = null;
@@ -228,6 +229,7 @@
             hover = id;
             tipAt = id ? { x, y } : null;
           },
+          onmoved: (value) => (moved = value),
           grip: placeGrip,
           labels: showLabels
         },
@@ -837,6 +839,16 @@
     </nav>
   {/if}
 
+  {#if !target && !open}
+    {#if moved}
+      <button type="button" class="pc-btn pc-stage-reset" onclick={() => scene?.resetView()}
+        >Reset map</button
+      >
+    {:else}
+      <p class="pc-stage-hint">Drag sideways to turn, pinch to zoom.</p>
+    {/if}
+  {/if}
+
   <button
     bind:this={grip}
     type="button"
@@ -1248,6 +1260,26 @@
     font-size: 0.8125rem;
   }
 
+  .pc-stage-reset,
+  .pc-stage-hint {
+    position: absolute;
+    right: 1.5rem;
+    bottom: 1.5rem;
+    z-index: 2;
+    margin: 0;
+  }
+  .pc-stage-hint {
+    display: none;
+    color: var(--mist);
+    font-size: 0.875rem;
+    pointer-events: none;
+  }
+  @media (pointer: coarse) {
+    .pc-stage-hint {
+      display: block;
+    }
+  }
+
   .pc-stage-tip {
     position: absolute;
     top: 0;
@@ -1296,6 +1328,14 @@
     }
     .pc-stage-mine {
       margin-bottom: 26rem;
+    }
+    .pc-stage-reset,
+    .pc-stage-hint {
+      right: auto;
+      bottom: 0.75rem;
+      left: 50%;
+      translate: -50% 0;
+      white-space: nowrap;
     }
     .pc-stage-label img {
       display: none;

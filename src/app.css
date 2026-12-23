@@ -262,6 +262,14 @@
   }
 }
 
+/* Safari shows this colour past the ends of the page. The home page starts on the
+   dark map and ends light, and marks itself once it is scrolled below the map's top.
+   Unlayered, so it wins over the body's own background utility. */
+html:has(.pc-stage):not([data-below]),
+html:has(.pc-stage):not([data-below]) body {
+  background-color: var(--navy);
+}
+
 @layer base {
   html {
     background: var(--canvas);

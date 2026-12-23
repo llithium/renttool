@@ -2,12 +2,15 @@ import { money } from '$lib/format';
 import { rentTargetFit } from '$lib/planning';
 import {
   bestTurn,
+  fromScreen,
   neighboursOf,
   smoothOutline,
   spacedOut,
+  toScreen,
   type Box,
   type Point,
-  type Standing
+  type Standing,
+  type View
 } from './geometry';
 
 /** A city on the country map, as tall as its rent. */
@@ -57,6 +60,8 @@ export interface SceneHooks {
   ontown(id: string): void;
   onback(): void;
   onhover(id: string | null, x: number, y: number): void;
+  /** The map has been turned or zoomed away from where it starts, or put back. */
+  onmoved(moved: boolean): void;
   /** Move the ceiling handle; returns the box it takes up, or null when it's hidden. */
   grip(x: number, y: number, opacity: number): Box | null;
   /** Place the labels over saved places; returns the box each one takes up. */
@@ -65,15 +70,11 @@ export interface SceneHooks {
 
 type Paint = readonly [front: string | CanvasGradient, side: string, top: string | CanvasGradient];
 
-interface Camera {
-  x: number;
-  y: number;
-  /** Pixels per map unit. */
+interface Camera extends Omit<View, 'scale'> {
+  /** Pixels per map unit, before any zooming by hand. */
   s: number;
-  yaw: number;
-  tilt: number;
-  ox: number;
-  oy: number;
+  /** How far the map has been zoomed in by hand, from 1. */
+  z: number;
   /** Pixels per dollar of rent. */
   k: number;
 }
@@ -143,6 +144,9 @@ const LANDMARKS = new Set([
 ]);
 const CLOSE_UP = 6.6;
 const CLOSE_TILT = 0.6;
+const MOST_ZOOM = 6;
+/** Beyond this the map counts as zoomed in, and dragging moves it instead of turning it. */
+const ZOOMED = 1.05;
 
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -189,7 +193,25 @@ export class CeilingScene {
   private gripBox: Box | null = null;
   private headBottom = 0;
   private pane: Point[][];
-  private drag: { x: number; y: number; yaw: number; tilt: number; far: number } | null = null;
+  private drag: {
+    x: number;
+    y: number;
+    yaw: number;
+    tilt: number;
+    far: number;
+    /** The place on the map being dragged along, once zoomed in. */
+    spot: Point | null;
+  } | null = null;
+  private readonly fingers = new Map<number, Point>();
+  private pinch: {
+    distance: number;
+    angle: number;
+    twist: number;
+    z: number;
+    yaw: number;
+    spot: Point;
+  } | null = null;
+  private moved = false;
   private readonly cleanup: (() => void)[] = [];
 
   constructor(
@@ -215,22 +237,28 @@ export class CeilingScene {
   setPlaces(places: readonly ScenePlace[], ceiling: number): void {
     this.places = places;
     this.glassGoal = ceiling;
-    const key = `${places.length}:${this.small}`;
-    if (key !== this.placedFor) {
-      this.placedFor = key;
-      const ranked = [...places].sort(
-        (a, b) =>
-          Number(LANDMARKS.has(b.id)) - Number(LANDMARKS.has(a.id)) || b.population - a.population
-      );
-      const drawn = ranked.filter((place) => !place.offshore);
-      this.standing = new Set(spacedOut(drawn, this.small ? 34 : 22).map((place) => place.id));
-    }
+    this.stand();
     if (this.hero) {
       const id = this.hero.id;
       this.hero = places.find((place) => place.id === id) ?? this.hero;
       this.around = this.around.map((near) => places.find((p) => p.id === near.id) ?? near);
     }
     this.wake();
+  }
+
+  /** Choose which cities stand as towers. Zooming in makes room for more of them. */
+  private stand(): void {
+    const level = Math.max(1, Math.round(this.goal?.z ?? 1));
+    const key = `${this.places.length}:${this.small}:${level}`;
+    if (key === this.placedFor) return;
+    this.placedFor = key;
+    const ranked = [...this.places].sort(
+      (a, b) =>
+        Number(LANDMARKS.has(b.id)) - Number(LANDMARKS.has(a.id)) || b.population - a.population
+    );
+    const drawn = ranked.filter((place) => !place.offshore);
+    const gap = (this.small ? 34 : 22) / level;
+    this.standing = new Set(spacedOut(drawn, gap).map((place) => place.id));
   }
 
   setIslands(islands: readonly SceneIsland[]): void {
@@ -264,7 +292,10 @@ export class CeilingScene {
   setHead(bottom: number): void {
     if (Math.abs(bottom - this.headBottom) < 1) return;
     this.headBottom = bottom;
-    if ((this.small || this.saved) && !this.focused && !this.island) this.aim(this.home());
+    if ((!this.small && !this.saved) || this.closeUp()) return;
+    const home = this.home();
+    // Keep the map as it was left if only the words above it changed.
+    this.aim(this.moved && this.goal ? { ...this.goal, ox: home.ox, oy: home.oy } : home);
   }
 
   /** Fly to one city and stand it on its own plate. */
@@ -289,6 +320,7 @@ export class CeilingScene {
       x: place.x,
       y: place.y,
       s: CLOSE_UP,
+      z: 1,
       yaw: turn,
       tilt: CLOSE_TILT,
       ox: this.W * (this.small ? 0.5 : 0.4),
@@ -321,6 +353,11 @@ export class CeilingScene {
     this.island = null;
     this.hover = null;
     this.aim(this.home());
+  }
+
+  /** Put the map back after turning or zooming it. */
+  resetView(): void {
+    if (!this.closeUp()) this.aim(this.home());
   }
 
   setHover(id: string | null): void {
@@ -377,6 +414,7 @@ export class CeilingScene {
           x: 480,
           y: 270,
           s: W / 960,
+          z: 1,
           yaw: 0,
           tilt: 0.72,
           ox: W * 0.5,
@@ -388,6 +426,7 @@ export class CeilingScene {
         x: 480,
         y: 270,
         s: Math.min((W * 0.64) / 960, (H * 1.25) / 600),
+        z: 1,
         yaw: -0.06,
         tilt: 0.7,
         ox: W * 0.655,
@@ -412,6 +451,7 @@ export class CeilingScene {
         0.3,
         2.6
       ),
+      z: 1,
       yaw: 0,
       tilt: small ? 1 : 0.75,
       ox: W * 0.5,
@@ -427,21 +467,45 @@ export class CeilingScene {
   }
 
   private project(x: number, y: number, h = 0): [number, number, number, number] {
-    const cam = this.cam!;
-    const dx = (x - cam.x) * cam.s;
-    const dy = (y - cam.y) * cam.s;
-    const cos = Math.cos(cam.yaw);
-    const sin = Math.sin(cam.yaw);
-    const across = dx * cos - dy * sin;
-    const away = dx * sin + dy * cos;
-    // A little perspective, which flattens out as the camera flies in.
-    const p = 1 / (1 - (away * clamp((5 - cam.s) / 4, 0, 1)) / 2400);
-    return [
-      cam.ox + across * p,
-      cam.oy + (away * Math.sin(cam.tilt) - h * Math.cos(cam.tilt)) * p,
-      p,
-      away
-    ];
+    return toScreen(this.lens(this.cam!), x, y, h);
+  }
+
+  private lens(cam: Camera): View {
+    return { ...cam, scale: cam.s * cam.z };
+  }
+
+  /** The place on the map under a point on the canvas. */
+  private spotAt(sx: number, sy: number): Point {
+    const goal = this.goal!;
+    return fromScreen(this.lens({ ...goal, yaw: goal.yaw + this.lean }), sx, sy);
+  }
+
+  /** Slide the map so a place sits under a point on the canvas, without losing the country. */
+  private hold(spot: Point, sx: number, sy: number): void {
+    const goal = this.goal!;
+    const home = this.home();
+    const at = this.spotAt(sx, sy);
+    const slack = 1 - 1 / goal.z;
+    goal.x = clamp(goal.x + spot[0] - at[0], home.x - 520 * slack, home.x + 520 * slack);
+    goal.y = clamp(goal.y + spot[1] - at[1], home.y - 320 * slack, home.y + 320 * slack);
+    this.follow();
+  }
+
+  /** Under a finger the map moves at once, with no easing to lag behind it. */
+  private follow(): void {
+    const { x, y, z, yaw, tilt } = this.goal!;
+    Object.assign(this.cam!, { x, y, z, yaw: yaw + this.lean, tilt });
+    this.wake();
+  }
+
+  private zoomTo(z: number, spot: Point, sx: number, sy: number): void {
+    this.goal!.z = clamp(z, 1, MOST_ZOOM);
+    this.hold(spot, sx, sy);
+    if (!this.saved) this.stand();
+  }
+
+  private closeUp(): boolean {
+    return this.focused || this.island != null;
   }
 
   private plateSize(): number {
@@ -483,7 +547,7 @@ export class CeilingScene {
     this.last = now;
     this.dirty = false;
     const ease = this.still ? 1 : 1 - Math.exp(-dt * 4.2);
-    for (const key of ['x', 'y', 's', 'yaw', 'tilt', 'ox', 'oy', 'k'] as const) {
+    for (const key of ['x', 'y', 's', 'z', 'yaw', 'tilt', 'ox', 'oy', 'k'] as const) {
       const to = this.goal[key] + (key === 'yaw' ? this.lean : 0);
       const from = this.cam[key];
       const near = Math.abs(from - to) <= Math.abs(to) * 0.0004 + 0.0002;
@@ -508,10 +572,45 @@ export class CeilingScene {
     } else {
       this.drawPlaces(now);
     }
+    this.veil();
     this.moveGrip();
+    this.checkMoved();
 
     if (this.dirty) requestAnimationFrame((next) => this.frame(next));
     else this.running = false;
+  }
+
+  /** Keep a zoomed-in map from running under the words. */
+  private veil(): void {
+    const { g, W, H } = this;
+    const strength = clamp((this.cam!.z - 1) * 4, 0, 1);
+    if (!strength || this.closeUp()) return;
+    const above = this.small || this.saved;
+    const edge = above ? this.headBottom : W * 0.36;
+    const fade = above
+      ? g.createLinearGradient(0, edge, 0, edge + 48)
+      : g.createLinearGradient(edge, 0, edge + 160, 0);
+    fade.addColorStop(0, NAVY);
+    fade.addColorStop(1, 'rgba(23,38,59,0)');
+    g.globalAlpha = strength;
+    g.fillStyle = fade;
+    g.fillRect(0, 0, above ? W : edge + 160, above ? edge + 48 : H);
+    g.globalAlpha = 1;
+  }
+
+  private checkMoved(): void {
+    const goal = this.goal!;
+    const home = this.home();
+    const zoomed = !this.closeUp() && goal.z > ZOOMED;
+    // Zoomed in, a finger moves the map in any direction. Otherwise up and down scrolls the page.
+    this.canvas.style.touchAction = zoomed ? 'none' : '';
+    const moved =
+      zoomed ||
+      (!this.closeUp() &&
+        (Math.abs(goal.yaw - home.yaw) > 0.5 || Math.abs(goal.tilt - home.tilt) > 0.25));
+    if (moved === this.moved) return;
+    this.moved = moved;
+    this.hooks.onmoved(moved);
   }
 
   /** Ease one number towards another, asking for another frame until it arrives. */
@@ -554,7 +653,7 @@ export class CeilingScene {
     g.fill();
     this.trace(map.mesh, 0, false);
     g.strokeStyle = 'rgba(23,38,59,.55)';
-    g.lineWidth = clamp(cam.s * 0.8, 0.8, 1.6);
+    g.lineWidth = clamp(cam.s * cam.z * 0.8, 0.8, 1.6);
     g.stroke();
   }
 
@@ -676,7 +775,7 @@ export class CeilingScene {
     const age = (now - this.born) / 1000;
     const cos = Math.cos(cam.tilt);
     const glass = this.glass * cam.k;
-    const wide = clamp(cam.s * 5, this.small ? 3 : 5, 14);
+    const wide = clamp(cam.s * cam.z * 5, this.small ? 3 : 5, 14);
     const list: { place: ScenePlace; t: Tower; fit: 'within' | 'near' | 'above' }[] = [];
     for (const place of this.places) {
       if (place.rent == null || place.offshore) continue;
@@ -733,7 +832,9 @@ export class CeilingScene {
       const cut = t.sy - glass * cos * t.p;
       if (fit === 'above' && top < cut) this.slab(t.sx, top, cut, t.w, PAINT.tip, true);
     }
-    if (this.small || this.hover) return;
+    if (this.hover) return;
+    if (cam.z > 1.6) return this.nameTowers(list);
+    if (this.small) return;
     const taken: Box[] = [];
     for (const { place, t } of list)
       if (LANDMARKS.has(place.id))
@@ -745,6 +846,22 @@ export class CeilingScene {
           taken,
           0
         );
+  }
+
+  /** Zoomed in, name the largest cities in view, as many as fit. */
+  private nameTowers(list: readonly { place: ScenePlace; t: Tower }[]): void {
+    const cos = Math.cos(this.cam!.tilt);
+    const [left, top] = this.small ? [0, this.headBottom + 40] : [this.W * 0.4, 72];
+    const taken: Box[] = this.gripBox ? [this.gripBox] : [];
+    let room = this.small ? 8 : 14;
+    const largest = [...list].sort((a, b) => b.place.population - a.place.population);
+    for (const { place, t } of largest) {
+      const y = t.sy - t.h * cos * t.p - t.w * 0.2 - 8;
+      if (t.rise < 0.9 || t.sx < left + 20 || t.sx > this.W - 20 || y < top || t.sy > this.H)
+        continue;
+      if (this.tag(`${place.name} ${money(place.rent)}`, t.sx, y, false, taken, 0) && !--room)
+        return;
+    }
   }
 
   private drawPlate(x: number, y: number, r: number, thick: number): void {
@@ -1047,7 +1164,14 @@ export class CeilingScene {
     if (!this.island)
       for (const island of this.islands) {
         const plate = this.plates.get(island.id);
-        if (plate?.top != null)
+        if (!plate || plate.top == null) continue;
+        // Zoomed in, a place can be out of view, and its label goes with it.
+        const inView =
+          plate.sx > 0 &&
+          plate.sx < this.W &&
+          plate.sy > this.headBottom + 30 &&
+          plate.top < this.H;
+        if (inView || this.cam!.z <= ZOOMED)
           spots.push({ id: island.id, x: plate.sx, y: plate.sy, r: plate.r, top: plate.top });
       }
     const boxes = this.hooks.labels(spots);
@@ -1091,8 +1215,15 @@ export class CeilingScene {
 
   // ---- Pointing and dragging
 
+  /** Zoomed in, the map fades out behind the words, so nothing there can be picked. */
+  private behindWords(x: number, y: number): boolean {
+    if (this.closeUp() || this.cam!.z <= ZOOMED) return false;
+    return this.small || this.saved ? y < this.headBottom : x < this.W * 0.36;
+  }
+
   private hit(x: number, y: number): string | null {
     const cos = Math.cos(this.cam!.tilt);
+    if (this.behindWords(x, y)) return null;
     if (this.saved) {
       if (!this.island) return null;
       const post = [...this.posts]
@@ -1137,7 +1268,8 @@ export class CeilingScene {
       name: K,
       act: (event: HTMLElementEventMap[K]) => void
     ) => {
-      canvas.addEventListener(name, act);
+      // Not passive, so a pinch can be kept from zooming the whole page.
+      canvas.addEventListener(name, act, { passive: false });
       this.cleanup.push(() => canvas.removeEventListener(name, act));
     };
     const point = (id: string | null, event: PointerEvent) => {
@@ -1145,26 +1277,53 @@ export class CeilingScene {
       this.setHover(id);
       this.hooks.onhover(id, event.offsetX, event.offsetY);
     };
+    const grab = (x: number, y: number, far = 0) => {
+      const { yaw, tilt, z } = this.goal!;
+      const spot = z > ZOOMED && !this.closeUp() ? this.spotAt(x, y) : null;
+      this.drag = { x, y, yaw, tilt, far, spot };
+    };
     on('pointerdown', (event) => {
       if (!this.goal || event.button !== 0) return;
-      const { yaw, tilt } = this.goal;
-      this.drag = { x: event.clientX, y: event.clientY, yaw, tilt, far: 0 };
       canvas.setPointerCapture(event.pointerId);
+      if (event.pointerType === 'touch') {
+        this.fingers.set(event.pointerId, [event.offsetX, event.offsetY]);
+        if (this.fingers.size > 1) {
+          this.startPinch();
+          return;
+        }
+      }
+      grab(event.offsetX, event.offsetY);
     });
     on('pointermove', (event) => {
       if (!this.cam || !this.goal) return;
+      if (this.fingers.has(event.pointerId))
+        this.fingers.set(event.pointerId, [event.offsetX, event.offsetY]);
+      if (this.pinch) {
+        this.movePinch();
+        return;
+      }
       if (this.drag) {
-        const dx = event.clientX - this.drag.x;
-        const dy = event.clientY - this.drag.y;
+        const dx = event.offsetX - this.drag.x;
+        const dy = event.offsetY - this.drag.y;
+        const started = this.drag.far > 5;
         this.drag.far = Math.max(this.drag.far, Math.hypot(dx, dy));
         if (this.drag.far <= 5) return;
-        this.goal.yaw = this.drag.yaw + dx * 0.004;
-        // A finger moving up or down scrolls the page, so only a mouse tilts.
-        if (event.pointerType === 'mouse')
-          this.goal.tilt = clamp(this.drag.tilt + dy * 0.003, 0.35, 1.25);
+        const touch = event.pointerType === 'touch';
+        // A finger that sets off up or down is scrolling the page. One that sets
+        // off sideways has the map, and can then tilt it too.
+        if (touch && !started && !this.drag.spot && Math.abs(dy) > Math.abs(dx)) {
+          this.drag = null;
+          return;
+        }
+        if (this.drag.spot) this.hold(this.drag.spot, event.offsetX, event.offsetY);
+        else {
+          // The near side of the map goes the way the finger does.
+          this.goal.yaw = this.drag.yaw - dx * (touch ? 0.006 : 0.004);
+          this.goal.tilt = clamp(this.drag.tilt + dy * (touch ? 0.005 : 0.003), 0.35, 1.25);
+          this.follow();
+        }
         point(null, event);
         canvas.style.cursor = 'grabbing';
-        this.wake();
         return;
       }
       if (event.pointerType !== 'mouse') return;
@@ -1174,15 +1333,89 @@ export class CeilingScene {
       }
       point(this.hit(event.offsetX, event.offsetY), event);
     });
+    const letGo = (event: PointerEvent) => {
+      this.fingers.delete(event.pointerId);
+      const pinched = this.pinch != null;
+      if (pinched) this.pinch = null;
+      this.drag = null;
+      // The finger left behind after a pinch carries on moving the map, and is never a tap.
+      const [rest] = this.fingers.values();
+      if (pinched && rest && this.goal) grab(rest[0], rest[1], Infinity);
+    };
     on('pointerup', (event) => {
       const tapped = this.drag && this.drag.far <= 5;
-      this.drag = null;
+      letGo(event);
       if (tapped) this.tap(event.offsetX, event.offsetY);
     });
-    on('pointercancel', () => (this.drag = null));
+    on('pointercancel', letGo);
+    const twoFingers = (event: TouchEvent) => {
+      if (event.touches.length > 1 && event.cancelable) event.preventDefault();
+    };
+    on('touchstart', twoFingers);
+    on('touchmove', twoFingers);
+    // Pinching on a trackpad arrives as a wheel with Ctrl held, or in Safari as a gesture.
+    on('wheel', (event) => {
+      if (!event.ctrlKey || !this.goal || this.closeUp()) return;
+      event.preventDefault();
+      const { offsetX: x, offsetY: y } = event;
+      this.zoomTo(this.goal.z * Math.exp(-event.deltaY * 0.01), this.spotAt(x, y), x, y);
+    });
+    let from = 1;
+    const gesture = (event: Event) => {
+      event.preventDefault();
+      if (!this.goal || this.closeUp() || this.fingers.size) return;
+      const { scale, clientX, clientY } = event as MouseEvent & { scale: number };
+      if (event.type === 'gesturestart') from = this.goal.z;
+      const box = canvas.getBoundingClientRect();
+      const [x, y] = [clientX - box.left, clientY - box.top];
+      this.zoomTo(from * scale, this.spotAt(x, y), x, y);
+    };
+    for (const name of ['gesturestart', 'gesturechange']) {
+      canvas.addEventListener(name, gesture, { passive: false });
+      this.cleanup.push(() => canvas.removeEventListener(name, gesture));
+    }
     on('pointerleave', (event) => {
       if (!this.drag) point(null, event);
     });
+  }
+
+  private span(): { distance: number; angle: number; x: number; y: number } {
+    const [a, b] = [...this.fingers.values()];
+    return {
+      distance: Math.max(1, Math.hypot(b[0] - a[0], b[1] - a[1])),
+      angle: Math.atan2(b[1] - a[1], b[0] - a[0]),
+      x: (a[0] + b[0]) / 2,
+      y: (a[1] + b[1]) / 2
+    };
+  }
+
+  private startPinch(): void {
+    const { distance, angle, x, y } = this.span();
+    const { z, yaw } = this.goal!;
+    this.drag = null;
+    this.pinch = { distance, angle, twist: 0, z, yaw, spot: this.spotAt(x, y) };
+  }
+
+  private movePinch(): void {
+    if (!this.pinch || this.fingers.size < 2) return;
+    const { distance, angle, x, y } = this.span();
+    const grown = distance / this.pinch.distance;
+    if (this.closeUp()) {
+      // There is nothing more to see up close, but pinching in goes back out.
+      if (grown < 0.75) {
+        this.pinch = null;
+        this.hooks.onback();
+      }
+      return;
+    }
+    // Follow the turn between frames, so passing half a circle doesn't spin the map.
+    const turned = angle - this.pinch.angle;
+    this.pinch.angle = angle;
+    this.pinch.twist += Math.atan2(Math.sin(turned), Math.cos(turned));
+    // Fingers always twist a little; only a clear twist turns the map.
+    const { twist } = this.pinch;
+    this.goal!.yaw = this.pinch.yaw + Math.sign(twist) * Math.max(0, Math.abs(twist) - 0.15);
+    this.zoomTo(this.pinch.z * grown, this.pinch.spot, x, y);
   }
 
   private tap(x: number, y: number): void {

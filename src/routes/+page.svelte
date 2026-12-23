@@ -32,7 +32,14 @@
     }
     salary.reseed(plan.salary);
     hydrated = true;
+    // The colour past the top of the page matches the map, and past the bottom the footer.
+    const root = document.documentElement;
+    const mark = () => root.toggleAttribute('data-below', scrollY > innerHeight / 2);
+    mark();
+    addEventListener('scroll', mark, { passive: true });
     return () => {
+      removeEventListener('scroll', mark);
+      root.removeAttribute('data-below');
       clearTimeout(salaryTimer);
       plan.flushPersistence();
     };
@@ -63,6 +70,7 @@
 <style>
   main {
     min-height: 100vh;
+    background: var(--canvas);
     outline: none;
   }
 </style>

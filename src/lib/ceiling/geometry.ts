@@ -227,3 +227,55 @@ export function placeLabels(
   }
   return placed;
 }
+
+/** Where the map is seen from: the place at (ox, oy), and how it is turned and tilted. */
+export interface View {
+  x: number;
+  y: number;
+  yaw: number;
+  tilt: number;
+  ox: number;
+  oy: number;
+  /** Pixels per map unit. */
+  scale: number;
+}
+
+// A little perspective, which flattens out up close.
+const perspective = (scale: number) => Math.max(0, Math.min(1, (5 - scale) / 4)) / 2400;
+
+/** A place on the map, `h` pixels up, to canvas x and y, its perspective, and its depth. */
+export function toScreen(
+  view: View,
+  x: number,
+  y: number,
+  h = 0
+): [number, number, number, number] {
+  const { scale } = view;
+  const dx = (x - view.x) * scale;
+  const dy = (y - view.y) * scale;
+  const cos = Math.cos(view.yaw);
+  const sin = Math.sin(view.yaw);
+  const across = dx * cos - dy * sin;
+  const away = dx * sin + dy * cos;
+  const p = 1 / (1 - away * perspective(scale));
+  return [
+    view.ox + across * p,
+    view.oy + (away * Math.sin(view.tilt) - h * Math.cos(view.tilt)) * p,
+    p,
+    away
+  ];
+}
+
+/** The place on the ground under a point on the canvas: `toScreen` backwards. */
+export function fromScreen(view: View, sx: number, sy: number): Point {
+  const { scale } = view;
+  const down = (sy - view.oy) / Math.sin(view.tilt);
+  const away = down / (1 + down * perspective(scale));
+  const across = (sx - view.ox) * (1 - away * perspective(scale));
+  const cos = Math.cos(view.yaw);
+  const sin = Math.sin(view.yaw);
+  return [
+    view.x + (across * cos + away * sin) / scale,
+    view.y + (away * cos - across * sin) / scale
+  ];
+}

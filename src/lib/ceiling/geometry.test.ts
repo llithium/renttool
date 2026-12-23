@@ -3,11 +3,13 @@ import usMap from '$lib/data/us-map.json';
 import { SEED_CITIES } from '$lib/data/cities';
 import {
   bestTurn,
+  fromScreen,
   mapPoint,
   neighboursOf,
   placeLabels,
   smoothOutline,
   spacedOut,
+  toScreen,
   UNITS_PER_MILE,
   type Point
 } from './geometry';
@@ -136,5 +138,27 @@ describe('labels over saved places', () => {
         expect(
           a[0] + a[2] <= b[0] || b[0] + b[2] <= a[0] || a[1] + a[3] <= b[1] || b[1] + b[3] <= a[1]
         ).toBe(true);
+  });
+});
+
+describe('the view of the map', () => {
+  const view = { x: 480, y: 270, yaw: 0.4, tilt: 0.7, ox: 200, oy: 500, scale: 1.3 };
+
+  it('finds the place under any point it drew', () => {
+    for (const [x, y] of [
+      [480, 270],
+      [300, 150],
+      [700, 420]
+    ]) {
+      const [sx, sy] = toScreen(view, x, y);
+      const [backX, backY] = fromScreen(view, sx, sy);
+      expect(backX).toBeCloseTo(x);
+      expect(backY).toBeCloseTo(y);
+    }
+  });
+
+  it('brings the near side round to the right as the turn gets smaller', () => {
+    const near = (yaw: number) => toScreen({ ...view, yaw }, 480, 400)[0];
+    expect(near(-0.2)).toBeGreaterThan(near(0));
   });
 });

@@ -217,3 +217,97 @@ for (const width of [390, 1280]) {
     await expectAccessible(page);
   });
 }
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  type Finger = [x: number, y: number];
+
+  /** Move real touches in a straight line, so the browser can claim them for scrolling. */
+  async function swipe(page: Page, from: Finger[], to: Finger[]) {
+    const client = await page.context().newCDPSession(page);
+    const at = (t: number) =>
+      from.map(([x, y], id) => ({ id, x: x + (to[id][0] - x) * t, y: y + (to[id][1] - y) * t }));
+    await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
+    for (let step = 1; step <= 12; step++) {
+      await client.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: at(step / 12)
+      });
+      await page.waitForTimeout(16);
+    }
+    await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  }
+
+  /** The empty map of the country, scrolled so all of it shows; returns a spot clear of the handle. */
+  async function openMap(page: Page): Promise<Finger> {
+    await page.goto('/');
+    await hydrated(page);
+    const grip = page.getByRole('slider', { name: 'Rent ceiling' });
+    await expect(grip).toBeVisible();
+    await page.evaluate(() => {
+      const stage = document.querySelector('.pc-stage')!.getBoundingClientRect();
+      scrollTo(0, scrollY + stage.bottom - innerHeight);
+    });
+    await page.waitForTimeout(1500);
+    return [195, 740];
+  }
+
+  const gripX = async (page: Page) =>
+    (await page.getByRole('slider', { name: 'Rent ceiling' }).boundingBox())!.x;
+  const scrolled = (page: Page) => page.evaluate(() => scrollY);
+
+  test('turns the way the finger moves, and up and down still scrolls', async ({ page }) => {
+    const [x, y] = await openMap(page);
+    const [start, top] = [await gripX(page), await scrolled(page)];
+    // The handle hangs on the near side of the map, so it goes with the finger.
+    await swipe(page, [[x + 40, y]], [[x - 40, y + 4]]);
+    await expect.poll(() => gripX(page)).toBeLessThan(start - 10);
+    expect(await scrolled(page)).toBe(top);
+
+    await swipe(page, [[x - 100, y - 160]], [[x - 100, y]]);
+    await expect.poll(() => scrolled(page)).toBeLessThan(top - 60);
+  });
+
+  test('zooms with two fingers, moves with one, and resets', async ({ page }) => {
+    const [x, y] = await openMap(page);
+    const top = await scrolled(page);
+    const reset = page.getByRole('button', { name: 'Reset map' });
+    await expect(reset).toHaveCount(0);
+    await swipe(
+      page,
+      [
+        [x - 30, y],
+        [x + 30, y]
+      ],
+      [
+        [x - 110, y],
+        [x + 110, y]
+      ]
+    );
+    await expect(reset).toBeVisible();
+    expect(await page.evaluate(() => visualViewport!.scale)).toBe(1);
+
+    // Zoomed in, a finger moves the map up and down instead of scrolling the page.
+    await swipe(page, [[x - 100, y - 120]], [[x - 80, y]]);
+    expect(await scrolled(page)).toBe(top);
+    await reset.click();
+    await expect(reset).toHaveCount(0);
+  });
+});
+
+test('matches the colour past each end of the page', async ({ page }) => {
+  await page.goto('/');
+  await hydrated(page);
+  const colours = () =>
+    page.evaluate(() =>
+      [document.documentElement, document.body].map((el) => getComputedStyle(el).backgroundColor)
+    );
+  const [navy, light] = ['rgb(23, 38, 59)', 'rgb(231, 235, 238)'];
+  expect(await colours()).toEqual([navy, navy]);
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  await expect.poll(colours).toEqual([light, light]);
+  await page.getByRole('link', { name: /Compare cities/ }).click();
+  await expect(page).toHaveURL(/\/compare/);
+  await expect.poll(colours).toEqual([light, light]);
+});
