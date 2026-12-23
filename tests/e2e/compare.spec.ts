@@ -203,6 +203,29 @@ test('ranks the cards by the figure you choose', async ({ page }) => {
   );
 });
 
+test('ranks cities by buying power when no job is saved', async ({ page }) => {
+  const tab = page.getByRole('button', { name: 'Buying power', exact: true });
+  await openCompare(page);
+  await expect(tab).toHaveCount(0);
+
+  const cities = ['Boise, ID', 'Denver, CO', 'Raleigh, NC', 'San Francisco, CA'];
+  const search = new URLSearchParams([
+    ['salary', '60000'],
+    ...cities.map((name) => ['compare', name])
+  ]);
+  await page.goto(`/compare?${search}`);
+  await page.waitForFunction(() => document.querySelector('main')?.dataset.hydrated === 'true');
+  await tab.click();
+  await expect(page.getByTestId('decision-brief')).toHaveText(
+    /^Your money goes furthest in .*: \$[\d,]+ a month, \$\d+ more than .*adjusted for what everything else costs there\.\s*$/
+  );
+  await expect(page.getByTestId('table-card').last()).toContainText(/San Francisco.*above average/);
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expectAccessible(page);
+  }
+});
+
 for (const tab of ['By job', 'Money left'])
   test(`drops one card on another to compare the two: ${tab}`, async ({ page }) => {
     await openCompare(page);

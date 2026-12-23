@@ -7,6 +7,8 @@
   import {
     driveSentence,
     hourSentence,
+    powerSentence,
+    pricesText,
     rankCards,
     type RankedCard,
     type TableCard,
@@ -68,18 +70,25 @@
   // Jobs come first when there are any, until another tab is chosen.
   let chosen = $state<Tab>('job');
   let hasDrives = $derived(cards.some((card) => card.driveMinutes != null));
+  // Towns around one job share its prices, so this is for cities weighed on their own.
+  let hasPrices = $derived(
+    !jobs.length && new Set(cards.flatMap((card) => card.view.metrics.prices.number ?? [])).size > 1
+  );
   let tab = $derived<Tab>(
     chosen === 'job' && jobs.length
       ? 'job'
       : (chosen === 'drive' || chosen === 'hour') && hasDrives
         ? chosen
-        : criterion
+        : chosen === 'power' && hasPrices
+          ? 'power'
+          : criterion
   );
   let order = $derived<TableOrder>(tab === 'job' ? 'afterRent' : tab);
   let ranked = $derived(rankCards(cards, order));
   let tabs = $derived<{ key: Tab; label: string }[]>([
     ...(jobs.length ? [{ key: 'job' as const, label: 'By job' }] : []),
     { key: 'afterRent', label: 'Money left' },
+    ...(hasPrices ? [{ key: 'power' as const, label: 'Buying power' }] : []),
     { key: 'rent', label: 'Rent' },
     ...(hasDrives
       ? [
@@ -91,7 +100,7 @@
 
   function choose(next: Tab) {
     chosen = next;
-    if (next !== 'job' && next !== 'drive' && next !== 'hour') criterion = next;
+    if (next !== 'job' && next !== 'drive' && next !== 'hour' && next !== 'power') criterion = next;
   }
 
   // One list for both looks, so a card glides from its hand to its bar and back.
@@ -156,7 +165,9 @@
         ? driveSentence(ranked)
         : tab === 'hour'
           ? hourSentence(ranked)
-          : briefSentence(analysis, tab)
+          : tab === 'power'
+            ? powerSentence(ranked)
+            : briefSentence(analysis, tab)
   );
   // The answer is set large with its figure picked out, and how far ahead it is goes under it.
   let answer = $derived.by(() => {
@@ -170,17 +181,25 @@
   const STEP = 1_000;
   const stepped = (salary: number, by: number) => Math.min(MAX_SALARY, Math.max(STEP, salary + by));
 
-  const unit = $derived(
-    { afterRent: 'left a month', rent: 'a month', takeHome: 'a month', drive: '', hour: 'an hour' }[
-      order
-    ]
-  );
-  const under = (card: RankedCard) =>
-    (tab === 'job' || tab === 'hour') && card.job
-      ? card.driveMinutes == null
-        ? ''
-        : `${card.driveMinutes} min drive`
-      : (card.job?.title ?? `on ${money(card.view.salary)}`);
+  const UNITS: Record<TableOrder, string> = {
+    afterRent: 'left a month',
+    rent: 'a month',
+    takeHome: 'a month',
+    drive: '',
+    hour: 'an hour',
+    power: 'a month at average US prices'
+  };
+  const unit = $derived(UNITS[order]);
+  const under = (card: RankedCard) => {
+    if ((tab === 'job' || tab === 'hour') && card.job)
+      return card.driveMinutes == null ? '' : `${card.driveMinutes} min drive`;
+    const prices = card.view.metrics.prices.number;
+    if (tab === 'power' && prices != null) {
+      const text = pricesText(prices);
+      return text === 'US average' ? 'average US prices' : `prices ${text}`;
+    }
+    return card.job?.title ?? `on ${money(card.view.salary)}`;
+  };
   const spoken = (card: RankedCard) =>
     [card.name, card.value == null ? card.label : `${card.label} ${unit}`.trim(), under(card)]
       .filter(Boolean)
@@ -353,6 +372,10 @@
           <span class="pc-table-rest">{answer.rest}</span>{/if}{#if tab === 'hour'}
           <span class="pc-table-rest"
             >That's your money left, spread over a 40-hour week plus the drive there and back.</span
+          >
+        {:else if tab === 'power'}
+          <span class="pc-table-rest"
+            >That's your money left after rent, adjusted for what everything else costs there.</span
           >
         {/if}
       </p>

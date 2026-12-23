@@ -6,9 +6,10 @@ import { shortName } from './brief';
 
 /**
  * What the cards can be ranked by: the decision criteria, the drive to a saved
- * job, or what's left for each hour the job takes, drive included.
+ * job, what's left for each hour the job takes, drive included, or how far
+ * what's left goes at local prices.
  */
-export type TableOrder = DecisionCriterion | 'drive' | 'hour';
+export type TableOrder = DecisionCriterion | 'drive' | 'hour' | 'power';
 
 /** One city's card: its figures, and the job it was picked for, if any. */
 export interface TableCard {
@@ -44,6 +45,7 @@ export function leftPerHour(card: TableCard): number | null {
 function measure(card: TableCard, order: TableOrder): number | null {
   if (order === 'drive') return card.driveMinutes;
   if (order === 'hour') return leftPerHour(card);
+  if (order === 'power') return card.view.metrics.afterAtPrices.number;
   if (order === 'rent') return card.view.metrics.selectedRent.number;
   if (order === 'takeHome') return card.view.metrics.takehome.number;
   return card.view.metrics.after.number;
@@ -110,6 +112,26 @@ export function hourSentence(ranked: readonly RankedCard[]): string {
   return `${shortName(first.name)} leaves the most for your time: ${cents(first.value)} an hour${
     next ? `, ${cents(first.value - next.value)} more than ${shortName(next.name)}` : ''
   }.`;
+}
+
+/** "Your money goes furthest in Raleigh: $2,943 a month, $32 more than Boise." */
+export function powerSentence(ranked: readonly RankedCard[]): string {
+  const known = ranked.flatMap(({ name, value }) => (value == null ? [] : [{ name, value }]));
+  if (!known.length) return 'Add cities with rent estimates to see where your money goes furthest.';
+  const [first] = known;
+  const leaders = known.filter(({ value }) => value === first.value);
+  if (leaders.length > 1)
+    return `Your money goes equally far in ${leaders.map(({ name }) => shortName(name)).join(' and ')}: ${money(first.value)} a month.`;
+  const next = known[1];
+  return `Your money goes furthest in ${shortName(first.name)}: ${money(first.value)} a month${
+    next ? `, ${money(first.value - next.value)} more than ${shortName(next.name)}` : ''
+  }.`;
+}
+
+/** "3% below average", for everyday prices against the US. */
+export function pricesText(index: number): string {
+  const off = Math.round(index - 100);
+  return off === 0 ? 'US average' : `${Math.abs(off)}% ${off > 0 ? 'above' : 'below'} average`;
 }
 
 export interface FaceOffRow {
@@ -196,16 +218,12 @@ export function faceOff(
       row('Salary, per year', (card) => card.view.salary, money, 'high'),
       row('Drive to the job', (card) => card.driveMinutes, minutes, 'low'),
       row('Left per hour, with the drive', leftPerHour, cents, 'high'),
+      row('Everyday prices', (card) => card.view.metrics.prices.number, pricesText, 'low'),
       row(
-        'Everyday prices',
-        (card) => card.view.metrics.prices.number,
-        (value) => {
-          const off = Math.round(value - 100);
-          return off === 0
-            ? 'US average'
-            : `${Math.abs(off)}% ${off > 0 ? 'above' : 'below'} average`;
-        },
-        'low'
+        'Left, at average US prices',
+        (card) => card.view.metrics.afterAtPrices.number,
+        money,
+        'high'
       )
     ].filter((entry) => entry != null)
   };
