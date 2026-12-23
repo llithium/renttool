@@ -106,3 +106,72 @@ export function holdCard(
   const tilt = off * spread;
   return { off, tilt, dip: Math.round(tilt * tilt * 0.16) };
 }
+
+/** One bar on the buying power tab: a job with all its towns, or a city on its own. */
+export interface PowerRow {
+  job: TableJob | null;
+  /** The job's towns, best first, or the one city. */
+  cards: RankedCard[];
+  name: string;
+  /** What's left at average US prices, averaged across a job's towns. */
+  value: number | null;
+  label: string;
+  /** Everyday prices against the US, averaged the same way. */
+  prices: number | null;
+  share: number;
+  leads: boolean;
+}
+
+function mean(values: readonly (number | null)[]): number | null {
+  const known = values.filter((value) => value != null);
+  return known.length ? known.reduce((sum, value) => sum + value, 0) / known.length : null;
+}
+
+/** Jobs and loose cities ranked together by buying power. Jobs with no towns are left out. */
+export function rankPower(cards: readonly TableCard[], jobs: readonly TableJob[]): PowerRow[] {
+  const ranked = rankCards(cards, 'power');
+  const byId = new Map(jobs.map((job) => [job.id, job]));
+  const jobOf = (card: TableCard) => (card.job && byId.get(card.job.id)) ?? null;
+  const groups = [
+    ...jobs.map((job) => ({ job, cards: ranked.filter((card) => jobOf(card) === job) })),
+    ...ranked.filter((card) => !jobOf(card)).map((card) => ({ job: null, cards: [card] }))
+  ].filter((group) => group.cards.length);
+  const rows = groups.map((group) => {
+    const value = mean(group.cards.map((card) => card.value));
+    return {
+      ...group,
+      name: group.job?.title ?? shortName(group.cards[0].name),
+      value: value == null ? null : Math.round(value),
+      prices: mean(group.cards.map((card) => card.view.metrics.prices.number))
+    };
+  });
+  const known = rows.flatMap(({ value }) => value ?? []);
+  const best = Math.max(...known);
+  return rows
+    .sort((a, b) => (b.value ?? -Infinity) - (a.value ?? -Infinity) || 0)
+    .map((row) => ({
+      ...row,
+      label: row.value == null ? 'No estimate' : money(row.value),
+      share: Math.max(0, row.value ?? 0) / Math.max(1, best),
+      leads: row.value != null && row.value === best
+    }));
+}
+
+/** "Denver job has the most buying power: $2,938 a month, $27 more than Boise." */
+export function powerSentence(rows: readonly PowerRow[]): string {
+  const known = rows.flatMap(({ job, name, value }) =>
+    value == null ? [] : [{ job, name, value }]
+  );
+  if (!known.length) return 'Add cities with rent estimates to see where your money goes furthest.';
+  const [first, next] = known;
+  const leaders = known.filter(({ value }) => value === first.value);
+  const amount = `${money(first.value)} a month`;
+  if (leaders.length > 1)
+    return `${leaders.map(({ name }) => name).join(' and ')} tie for buying power at ${amount}.`;
+  const lead = first.job
+    ? `${first.name} has the most buying power`
+    : `Your money goes furthest in ${first.name}`;
+  return `${lead}: ${amount}${
+    next ? `, ${money(first.value - next.value)} more than ${next.name}` : ''
+  }.`;
+}

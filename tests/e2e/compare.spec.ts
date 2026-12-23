@@ -203,10 +203,45 @@ test('ranks the cards by the figure you choose', async ({ page }) => {
   );
 });
 
-test('ranks cities by buying power when no job is saved', async ({ page }) => {
+test('ranks jobs and cities by buying power', async ({ page }) => {
   const tab = page.getByRole('button', { name: 'Buying power', exact: true });
+  const brief = page.getByTestId('decision-brief');
+  const cards = page.getByTestId('table-card');
   await openCompare(page);
-  await expect(tab).toHaveCount(0);
+  await tab.click();
+  // The job's two towns stand on one bar.
+  await expect(cards).toHaveCount(3);
+  await expect(cards.filter({ hasText: 'Salt Lake City job' })).toContainText('average of 2 towns');
+  await expect(brief).toContainText('costs there. Each job averages its towns.');
+  for (const width of [360, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expectAccessible(page);
+    // All six tabs fit without being cut off.
+    const tabs = page.getByRole('group', { name: 'Arrange the cards' });
+    expect(await tabs.evaluate((box) => box.scrollWidth - box.clientWidth)).toBe(0);
+  }
+
+  // Picking the job compares its best town.
+  await page.getByRole('button', { name: /^Compare Salt Lake City job/ }).click();
+  await expect(page.getByText('Salt Lake City job is picked.')).toBeVisible();
+  await page.getByRole('button', { name: /^Compare Boise, ID/ }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('row', { name: /at average US prices/ })).toBeVisible();
+  await expect(dialog.getByRole('heading')).toContainText(/Murray|Sandy/);
+  await dialog.getByRole('button', { name: 'Close' }).click();
+
+  // So does dragging it onto a city, and that isn't taken for a pick.
+  await settled(page);
+  const at = async (name: string) =>
+    (await cards.filter({ hasText: name }).locator('.pc-table-card').boundingBox())!;
+  const [from, onto] = [await at('Salt Lake City job'), await at('San Francisco')];
+  await page.mouse.move(from.x + 40, from.y + 40);
+  await page.mouse.down();
+  await page.mouse.move(onto.x + 40, onto.y + 40, { steps: 10 });
+  await page.mouse.up();
+  await expect(dialog.getByRole('heading')).toContainText('more a month than San Francisco');
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(page.locator('[data-testid="table-card"] [aria-pressed="true"]')).toHaveCount(0);
 
   const cities = ['Boise, ID', 'Denver, CO', 'Raleigh, NC', 'San Francisco, CA'];
   const search = new URLSearchParams([
@@ -216,10 +251,10 @@ test('ranks cities by buying power when no job is saved', async ({ page }) => {
   await page.goto(`/compare?${search}`);
   await page.waitForFunction(() => document.querySelector('main')?.dataset.hydrated === 'true');
   await tab.click();
-  await expect(page.getByTestId('decision-brief')).toHaveText(
+  await expect(brief).toHaveText(
     /^Your money goes furthest in .*: \$[\d,]+ a month, \$\d+ more than .*adjusted for what everything else costs there\.\s*$/
   );
-  await expect(page.getByTestId('table-card').last()).toContainText(/San Francisco.*above average/);
+  await expect(cards.last()).toContainText(/San Francisco.*above average/);
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await expectAccessible(page);

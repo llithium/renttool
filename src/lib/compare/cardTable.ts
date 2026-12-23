@@ -114,20 +114,6 @@ export function hourSentence(ranked: readonly RankedCard[]): string {
   }.`;
 }
 
-/** "Your money goes furthest in Raleigh: $2,943 a month, $32 more than Boise." */
-export function powerSentence(ranked: readonly RankedCard[]): string {
-  const known = ranked.flatMap(({ name, value }) => (value == null ? [] : [{ name, value }]));
-  if (!known.length) return 'Add cities with rent estimates to see where your money goes furthest.';
-  const [first] = known;
-  const leaders = known.filter(({ value }) => value === first.value);
-  if (leaders.length > 1)
-    return `Your money goes equally far in ${leaders.map(({ name }) => shortName(name)).join(' and ')}: ${money(first.value)} a month.`;
-  const next = known[1];
-  return `Your money goes furthest in ${shortName(first.name)}: ${money(first.value)} a month${
-    next ? `, ${money(first.value - next.value)} more than ${shortName(next.name)}` : ''
-  }.`;
-}
-
 /** "3% below average", for everyday prices against the US. */
 export function pricesText(index: number): string {
   const off = Math.round(index - 100);

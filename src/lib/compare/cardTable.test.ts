@@ -5,7 +5,6 @@ import {
   faceOff,
   hourSentence,
   leftPerHour,
-  powerSentence,
   pricesText,
   rankCards,
   type TableCard
@@ -127,44 +126,12 @@ describe('what is left for each hour', () => {
   });
 });
 
-describe('buying power', () => {
-  const priced = (...rows: [name: string, rent: number, index: number | null][]) => {
-    const inputs = rows.map(([name, rent, priceIndex]) => ({
-      city: { ...city(name, rent), priceIndex },
-      salary: 60_000
-    }));
-    const table = analyzeComparison(inputs).entries.map((view, index) => ({
-      view,
-      input: inputs[index],
-      job: null,
-      driveMinutes: null
-    }));
-    return rankCards(table, 'power');
-  };
-
-  it('lets low prices beat a little more money', () => {
-    const ranked = priced(['Alpha', 1_000, 110], ['Beta', 1_050, 90], ['Gamma', 900, null]);
-    expect(names(ranked)).toEqual(['Beta', 'Alpha', 'Gamma']);
-    expect(ranked[2].label).toBe('No estimate');
-    expect(powerSentence(ranked)).toMatch(
-      /^Your money goes furthest in Beta: \$\d,\d{3} a month, \$\d+ more than Alpha\.$/
-    );
-  });
-
-  it('names a tie, or what to do', () => {
-    expect(powerSentence(priced(['Alpha', 1_000, 100], ['Beta', 1_000, 100]))).toMatch(
-      /^Your money goes equally far in Alpha and Beta: /
-    );
-    expect(powerSentence(priced(['Alpha', 1_000, null]))).toMatch(/^Add cities/);
-  });
-
-  it('reads prices against the US average', () => {
-    expect([96.6, 100.2, 112].map(pricesText)).toEqual([
-      '3% below average',
-      'US average',
-      '12% above average'
-    ]);
-  });
+it('reads prices against the US average', () => {
+  expect([96.6, 100.2, 112].map(pricesText)).toEqual([
+    '3% below average',
+    'US average',
+    '12% above average'
+  ]);
 });
 
 describe('two cards side by side', () => {

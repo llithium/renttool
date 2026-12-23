@@ -5,6 +5,8 @@ import {
   handsSentence,
   holdCard,
   placeHands,
+  powerSentence,
+  rankPower,
   HAND_COLUMNS,
   type TableJob
 } from './jobHands';
@@ -19,8 +21,10 @@ const job = (id: string): TableJob => ({
   searchHref: '/commute'
 });
 
-function cards(...rows: [name: string, rent: number | null, job: string | null][]): TableCard[] {
-  const inputs = rows.map(([name, rent]) => ({
+type Row = [name: string, rent: number | null, job: string | null, priceIndex?: number];
+
+function cards(...rows: Row[]): TableCard[] {
+  const inputs = rows.map(([name, rent, , priceIndex]) => ({
     city: {
       name: `${name}, TX`,
       city: name,
@@ -35,7 +39,8 @@ function cards(...rows: [name: string, rent: number | null, job: string | null][
       source: rent == null ? 'none' : 'apartment-list',
       rentMetric: rent == null ? 'unknown' : 'estimated-median',
       rentArea: '',
-      rentYear: ''
+      rentYear: '',
+      priceIndex
     } satisfies City,
     salary: 60_000
   }));
@@ -67,6 +72,59 @@ describe('dealing cards into hands', () => {
 
   it('has no hand for other cities when there are none', () => {
     expect(dealHands(cards(['Cheap', 1_000, 'A']), [job('A')])).toHaveLength(1);
+  });
+});
+
+describe('buying power', () => {
+  const rank = (...rows: Row[]) => rankPower(cards(...rows), [job('A'), job('B'), job('C')]);
+
+  it('stands each job as the average of its towns, among the other cities', () => {
+    const rows = rank(
+      ['Near', 1_000, 'A', 100],
+      ['Far', 1_200, 'A', 100],
+      ['Dear', 1_000, 'B', 125],
+      ['Alone', 1_050, null, 100]
+    );
+    expect(rows.map(({ name, cards }) => [name, cards.length])).toEqual([
+      ['Alone', 1],
+      ['A job', 2],
+      ['B job', 1]
+    ]);
+    const [alone, a, b] = rows;
+    const [near, far] = a.cards;
+    expect(a.value).toBeCloseTo((near.value! + far.value!) / 2, -0.5);
+    expect(alone.value! - a.value!).toBe(50);
+    expect(alone).toMatchObject({ leads: true, share: 1 });
+    expect(b.prices).toBe(125);
+    expect(b.share).toBeLessThan(0.9);
+    expect(powerSentence(rows)).toMatch(
+      /^Your money goes furthest in Alone: \$\d,\d{3} a month, \$50 more than A job\.$/
+    );
+    expect(powerSentence(rows.slice(1))).toMatch(
+      /^A job has the most buying power: \$\d,\d{3} a month, \$\d+ more than B job\.$/
+    );
+  });
+
+  it('averages only the towns it has figures for, and puts unknowns last', () => {
+    const rows = rank(
+      ['Unknown', null, 'A', 100],
+      ['Known', 1_000, 'A', 100],
+      ['Blank', null, null, 100],
+      ['Bare', 900, 'B']
+    );
+    expect(rows.map(({ name, label }) => [name, label === 'No estimate'])).toEqual([
+      ['A job', false],
+      ['B job', true],
+      ['Blank', true]
+    ]);
+    expect(rows[0].value).toBe(Math.round(rows[0].cards[0].value!));
+  });
+
+  it('names a tie, or what to do', () => {
+    expect(powerSentence(rank(['One', 1_000, 'A', 100], ['Two', 1_000, null, 100]))).toMatch(
+      /^A job and Two tie for buying power at \$\d,\d{3} a month\.$/
+    );
+    expect(powerSentence(rank(['One', null, 'A', 100]))).toMatch(/^Add cities/);
   });
 });
 

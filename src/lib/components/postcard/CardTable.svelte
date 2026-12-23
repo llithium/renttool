@@ -7,7 +7,6 @@
   import {
     driveSentence,
     hourSentence,
-    powerSentence,
     pricesText,
     rankCards,
     type RankedCard,
@@ -20,7 +19,10 @@
     handsSentence,
     holdCard,
     placeHands,
+    powerSentence,
+    rankPower,
     type Hand,
+    type PowerRow,
     type TableJob
   } from '$lib/compare/jobHands';
   import { money } from '$lib/format';
@@ -70,9 +72,11 @@
   // Jobs come first when there are any, until another tab is chosen.
   let chosen = $state<Tab>('job');
   let hasDrives = $derived(cards.some((card) => card.driveMinutes != null));
-  // Towns around one job share its prices, so this is for cities weighed on their own.
+  // Towns around one job share its prices, so here each job stands as one, by its average.
+  let power = $derived(rankPower(cards, jobs));
   let hasPrices = $derived(
-    !jobs.length && new Set(cards.flatMap((card) => card.view.metrics.prices.number ?? [])).size > 1
+    power.filter((row) => row.value != null).length > 1 &&
+      (jobs.length > 0 || new Set(power.flatMap((row) => row.prices ?? [])).size > 1)
   );
   let tab = $derived<Tab>(
     chosen === 'job' && jobs.length
@@ -103,17 +107,29 @@
     if (next !== 'job' && next !== 'drive' && next !== 'hour' && next !== 'power') criterion = next;
   }
 
+  const jobKey = (id: string) => `job:${id}`;
+
   // One list for both looks, so a card glides from its hand to its bar and back.
   interface Item {
     key: string;
     lead: Hand | null;
     card: RankedCard | null;
+    /** A job standing on one bar with all its towns. */
+    pool?: PowerRow;
     place: string;
   }
   let width = $state(1100);
   let height = $state(480);
   let hands = $derived(tab === 'job' ? dealHands(cards, jobs) : []);
   let items = $derived.by((): Item[] => {
+    if (tab === 'power')
+      return power.map((row) => {
+        const { job, share, leads } = row;
+        const [card] = row.cards;
+        return job
+          ? { key: jobKey(job.id), lead: null, card: null, pool: row, place: '' }
+          : { key: card.name, lead: null, card: { ...card, share, leads }, place: '' };
+      });
     if (tab !== 'job')
       return ranked.map((card) => ({ key: card.name, lead: null, card, place: '' }));
     const places = placeHands(
@@ -166,7 +182,7 @@
         : tab === 'hour'
           ? hourSentence(ranked)
           : tab === 'power'
-            ? powerSentence(ranked)
+            ? powerSentence(power)
             : briefSentence(analysis, tab)
   );
   // The answer is set large with its figure picked out, and how far ahead it is goes under it.
@@ -190,14 +206,17 @@
     power: 'a month at average US prices'
   };
   const unit = $derived(UNITS[order]);
+  const pricesLine = (index: number) => {
+    const text = pricesText(index);
+    return text === 'US average' ? 'average US prices' : `prices ${text}`;
+  };
+  const averaged = ({ cards: [town, ...more] }: PowerRow) =>
+    more.length ? `average of ${more.length + 1} towns` : `in ${shortName(town.name)}`;
   const under = (card: RankedCard) => {
     if ((tab === 'job' || tab === 'hour') && card.job)
       return card.driveMinutes == null ? '' : `${card.driveMinutes} min drive`;
     const prices = card.view.metrics.prices.number;
-    if (tab === 'power' && prices != null) {
-      const text = pricesText(prices);
-      return text === 'US average' ? 'average US prices' : `prices ${text}`;
-    }
+    if (tab === 'power' && prices != null) return pricesLine(prices);
     return card.job?.title ?? `on ${money(card.view.salary)}`;
   };
   const spoken = (card: RankedCard) =>
@@ -205,9 +224,14 @@
       .filter(Boolean)
       .join(', ');
 
+  const spokenPool = (row: PowerRow) =>
+    [row.name, row.value == null ? row.label : `${row.label} ${unit}`, averaged(row)].join(', ');
+
   // Picking two cards, which works the same by mouse, touch and keyboard.
-  let pickedName = $state<string | null>(null);
-  let picked = $derived(ranked.find((card) => card.name === pickedName) ?? null);
+  let pickedKey = $state<string | null>(null);
+  let picked = $derived(
+    items.find(({ key, card, pool }) => key === pickedKey && (card || pool)) ?? null
+  );
   let facing = $state<[string, string] | null>(null);
   let pair = $derived.by((): [TableCard, TableCard] | null => {
     if (!facing) return null;
@@ -215,15 +239,22 @@
     return first && second ? [first, second] : null;
   });
 
-  function pick(name: string) {
-    if (!picked) pickedName = name;
-    else if (picked.name === name) pickedName = null;
-    else face(picked.name, name);
+  function pick(key: string) {
+    if (!picked) pickedKey = key;
+    else if (picked.key === key) pickedKey = null;
+    else face(picked.key, key);
+  }
+
+  /** The city that stands for a card, or for a job: its best town. */
+  function cityFor(key: string): string | undefined {
+    const job = [...hands, ...power].find((group) => group.job && jobKey(group.job.id) === key);
+    return job ? job.cards[0]?.name : key;
   }
 
   function face(a: string, b: string) {
-    pickedName = null;
-    facing = [a, b];
+    pickedKey = null;
+    const [first, second] = [cityFor(a), cityFor(b)];
+    if (first && second) facing = [first, second];
   }
 
   // Dragging a card onto another, or a job with its whole hand. Only where cards stand
@@ -235,7 +266,6 @@
     top: number;
     bottom: number;
   }
-  const jobKey = (id: string) => `job:${id}`;
   let list: HTMLOListElement;
   let drag = $state<{ key: string; x: number; y: number; tilt: number } | null>(null);
   let target = $state<string | null>(null);
@@ -298,7 +328,7 @@
     if (!drag) {
       if (Math.hypot(x, y) < 7) return;
       (event.currentTarget as HTMLElement).setPointerCapture(press.id);
-      pickedName = null;
+      pickedKey = null;
     }
     const speed = event.clientX - press.lastX;
     press.lastX = event.clientX;
@@ -318,30 +348,25 @@
   function released(event: PointerEvent) {
     if (!press || event.pointerId !== press.id) return;
     if (drag) {
-      const forJob = drag.key.startsWith('job:');
-      justDragged = !forJob;
-      if (event.type === 'pointerup' && target) {
-        const best = (key: string) =>
-          hands.find((hand) => hand.job && jobKey(hand.job.id) === key)?.cards[0]?.name;
-        const [a, b] = forJob ? [best(target), best(drag.key)] : [target, drag.key];
-        if (a && b) face(a, b);
-      }
+      // A job over its hand isn't a button, so no click follows.
+      justDragged = !(tab === 'job' && drag.key.startsWith('job:'));
+      if (event.type === 'pointerup' && target) face(target, drag.key);
     }
     press = null;
     drag = null;
     target = null;
   }
 
-  function clicked(name: string) {
+  function clicked(key: string) {
     // The click that ends a drag isn't a pick.
     if (justDragged) justDragged = false;
-    else pick(name);
+    else pick(key);
   }
 </script>
 
 <svelte:window
   onkeydown={(event) => {
-    if (event.key === 'Escape' && !facing) pickedName = null;
+    if (event.key === 'Escape' && !facing) pickedKey = null;
   }}
 />
 
@@ -375,7 +400,8 @@
           >
         {:else if tab === 'power'}
           <span class="pc-table-rest"
-            >That's your money left after rent, adjusted for what everything else costs there.</span
+            >That's your money left after rent, adjusted for what everything else costs there.
+            {#if power.some((row) => row.job && row.cards.length > 1)}Each job averages its towns.{/if}</span
           >
         {/if}
       </p>
@@ -388,24 +414,26 @@
     bind:clientHeight={height}
     data-tab={tab === 'job' ? 'job' : 'ranked'}
     style:--columns={HAND_COLUMNS}
-    style:--count={ranked.length}
+    style:--count={items.length}
     style:--wide={`${width}px`}
     style:--tall={`${height}px`}
   >
-    {#each items as { key, lead, card, place }, index (key)}
+    {#each items as { key, lead, card, pool, place }, index (key)}
       <li
         animate:glide
         style={place}
-        style:--share={card?.share}
+        style:--share={(card ?? pool)?.share}
         style:--turn={index}
         data-key={lead && !lead.job ? undefined : key}
-        data-card={card?.name}
+        data-card={(card ?? pool)?.name}
         data-lead={lead ? (lead.cards.length ? 'cards' : 'empty') : undefined}
         data-dragging={drag?.key === key ? 'true' : undefined}
         data-following={card && follows(card) ? 'true' : undefined}
         data-target={target === key ? 'true' : undefined}
-        data-leads={card?.leads || lead?.cards.some((held) => held.leads) ? 'true' : undefined}
-        data-unknown={card && card.value == null ? 'true' : undefined}
+        data-leads={(card ?? pool)?.leads || lead?.cards.some((held) => held.leads)
+          ? 'true'
+          : undefined}
+        data-unknown={(card ?? pool)?.value === null ? 'true' : undefined}
         data-testid={lead ? 'table-lead' : 'table-card'}
       >
         {#if lead?.job}
@@ -444,38 +472,42 @@
           {/if}
         {:else if lead}
           <h2 class="pc-table-loose pc-display">Other cities</h2>
-        {:else if card}
+        {:else if card || pool}
           <button
             type="button"
             class="pc-table-pick"
-            aria-label={`Compare ${spoken(card)}`}
-            aria-pressed={picked?.name === card.name}
-            onpointerdown={(event) => pressed(event, card.name)}
+            aria-label={`Compare ${card ? spoken(card) : pool ? spokenPool(pool) : ''}`}
+            aria-pressed={picked?.key === key}
+            onpointerdown={(event) => pressed(event, key)}
             onpointermove={moved}
             onpointerup={released}
             onpointercancel={released}
-            onclick={() => clicked(card.name)}
+            onclick={() => clicked(key)}
           >
             <span
               class="pc-table-card"
-              style:translate={drag && (drag.key === key || follows(card))
+              style:translate={drag && (drag.key === key || (card && follows(card)))
                 ? `${drag.x}px ${drag.y}px`
                 : undefined}
               style:rotate={drag?.key === key ? `${drag.tilt}deg` : undefined}
             >
               <span class="pc-table-photo"
-                ><CityPicture city={card.input.city} sizes="16rem" /></span
+                >{#each card ? [card] : pool ? pool.cards.slice(0, 3) : [] as town (town.name)}<span
+                    ><CityPicture city={town.input.city} sizes="16rem" /></span
+                  >{/each}</span
               >
-              <span class="pc-table-stamp"
-                ><Stamp
-                  size={64}
-                  fit={reading(card).fit}
-                  share={reading(card).share}
-                  description={`${words.rent} uses ${reading(card).percentLabel} of the ceiling`}
-                /></span
+              {#if card}<span class="pc-table-stamp"
+                  ><Stamp
+                    size={64}
+                    fit={reading(card).fit}
+                    share={reading(card).share}
+                    description={`${words.rent} uses ${reading(card).percentLabel} of the ceiling`}
+                  /></span
+                >{/if}
+              <span class="pc-table-name pc-display"
+                >{card ? shortName(card.name) : pool?.name}</span
               >
-              <span class="pc-table-name pc-display">{shortName(card.name)}</span>
-              {#if tab === 'job'}
+              {#if card && tab === 'job'}
                 <span class="pc-table-figure pc-display"
                   >{#if left(card) == null}<small>No rent estimate</small>{:else}{money(
                       left(card)
@@ -483,15 +515,20 @@
                 >
                 <span class="pc-table-beside">{under(card)}</span>
               {:else}
-                <span class="pc-table-beside">{beside(card)}</span>
+                <span class="pc-table-beside"
+                  >{card ? beside(card) : pool ? averaged(pool) : ''}</span
+                >
               {/if}
             </span>
             <span class="pc-table-bar"></span>
             <span class="pc-table-words">
               <span class="pc-table-value pc-display"
-                >{card.label}{#if tab === 'job' && card.value != null}<small>left</small>{/if}</span
+                >{(card ?? pool)?.label}{#if tab === 'job' && card?.value != null}<small>left</small
+                  >{/if}</span
               >
-              <span class="pc-table-under">{under(card)}</span>
+              <span class="pc-table-under"
+                >{card ? under(card) : pool?.prices != null ? pricesLine(pool.prices) : ''}</span
+              >
             </span>
           </button>
         {/if}
@@ -505,13 +542,14 @@
   {#if cards.length > 1}
     <p class="pc-table-hint" aria-live="polite">
       {#if picked}
-        {shortName(picked.name)} is picked. Now pick the city to put beside it.
+        {picked.pool?.name ?? shortName(picked.key)} is picked. Now pick the one to put beside it.
       {:else}
         <span class="pc-table-hint-drag"
           >{hands.filter((hand) => hand.job && hand.cards.length).length > 1
             ? 'Drop one card or job on another, or pick two cards,'
             : 'Drop one card on another, or pick two,'}</span
-        ><span class="pc-table-hint-tap">Tap two cities</span> to see them side by side.
+        ><span class="pc-table-hint-tap">Tap two</span> to see them side by side.
+        {#if items.some(({ pool }) => pool)}Jobs use their best town.{/if}
       {/if}
     </p>
   {/if}
@@ -705,10 +743,15 @@
     background: var(--pink);
   }
   .pc-table-photo {
-    display: block;
+    display: flex;
     overflow: hidden;
     aspect-ratio: 1.4;
+    gap: 3px;
     border-radius: 3px;
+  }
+  .pc-table-photo span {
+    min-width: 0;
+    flex: 1;
   }
   .pc-table-stamp {
     position: absolute;
@@ -1036,8 +1079,9 @@
     }
     .pc-table-tabs button {
       flex: 1 1 auto;
-      padding: 0 0.25rem;
-      font-size: 0.8125rem;
+      /* Six tabs have to share the narrowest phones. */
+      padding: 0 min(0.25rem, 1vw);
+      font-size: min(0.8125rem, 3.3vw);
     }
     ol {
       flex: none;
