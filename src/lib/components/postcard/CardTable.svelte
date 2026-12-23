@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import { cubicOut } from 'svelte/easing';
   import { prefersReducedMotion } from 'svelte/motion';
   import type { ComparisonView, DecisionCriterion } from '$lib/compare/decision';
@@ -14,22 +15,29 @@
     dealHands,
     HAND_COLUMNS,
     handsSentence,
+    holdCard,
     placeHands,
     type Hand,
     type TableJob
   } from '$lib/compare/jobHands';
   import { money } from '$lib/format';
   import { MAX_SALARY } from '$lib/salary';
+  import { housingWords, readRent } from '$lib/postcard';
   import type { HousingChoice, PlanningOptions } from '$lib/planning';
   import CityPicture from './CityPicture.svelte';
   import FaceOffDialog from './FaceOffDialog.svelte';
+  import Stamp from './Stamp.svelte';
 
   /**
    * Every city as a postcard, either in the hand of the saved job it was picked
    * for, or standing on a bar and ranked by one figure. Dropping a card on
-   * another, or picking two, sets that pair side by side.
+   * another, or picking two, sets that pair side by side. It fills the first
+   * screen of the page, with the top bar and the city search inside it.
    */
   let {
+    title,
+    bar,
+    add,
     cards,
     jobs,
     analysis,
@@ -39,6 +47,10 @@
     hrefFor,
     onsalary
   }: {
+    title: string;
+    bar: Snippet;
+    /** The city search, and what to say when there's nothing here. */
+    add: Snippet;
     cards: readonly TableCard[];
     jobs: readonly TableJob[];
     analysis: ComparisonView;
@@ -79,26 +91,26 @@
     place: string;
   }
   let width = $state(1100);
+  let height = $state(480);
   let hands = $derived(tab === 'job' ? dealHands(cards, jobs) : []);
   let items = $derived.by((): Item[] => {
     if (tab !== 'job')
       return ranked.map((card) => ({ key: card.name, lead: null, card, place: '' }));
     const places = placeHands(
       hands.map((hand) => hand.cards.length),
-      Math.floor(width / 136)
+      Math.floor(width / 125)
     );
     return hands.flatMap((hand, index) => {
       const { row, start, end } = places[index];
       const at = `--column: ${start} / ${end}; --row: ${row * 2 + 1};`;
-      const middle = (hand.cards.length - 1) / 2;
       return [
         { key: `job:${hand.job?.id ?? ''}`, lead: hand, card: null, place: at },
-        ...hand.cards.map((card, position) => ({
-          key: card.name,
-          lead: null,
-          card,
-          place: `${at} --in-hand: ${hand.cards.length}; --off: ${position - middle};`
-        }))
+        ...hand.cards.map((card, position) => {
+          const size = hand.cards.length;
+          const { off, tilt, dip } = holdCard(position, size);
+          const held = `--gaps: ${Math.max(1, size - 1)}; --off: ${off}; --tilt: ${tilt}deg; --dip: ${dip}px;`;
+          return { key: card.name, lead: null, card, place: `${at} ${held}` };
+        })
       ];
     });
   });
@@ -113,6 +125,15 @@
       css: (_t: number, u: number) => `transform: translate(${x * u}px, ${y * u}px)`
     };
   }
+
+  let words = $derived(housingWords(housing));
+  const reading = (card: RankedCard) =>
+    readRent(card.view.rent.amount, card.view.rentBudget.amount);
+  const leftLine = (card: RankedCard) => {
+    const left = card.view.metrics.after.number;
+    const drive = tab === 'job' && card.driveMinutes != null ? `, ${card.driveMinutes} min` : '';
+    return left == null ? 'No rent estimate' : `${money(left)} left${drive}`;
+  };
 
   const STEP = 1_000;
   const stepped = (salary: number, by: number) => Math.min(MAX_SALARY, Math.max(STEP, salary + by));
@@ -241,29 +262,44 @@
   }}
 />
 
-<section class="pc-table" aria-label="Decision brief">
+<section class="pc-table" aria-labelledby="compare-heading">
+  {@render bar()}
   <div class="pc-table-head">
-    <div class="pc-table-tabs" role="group" aria-label="Arrange the cards">
-      {#each tabs as option (option.key)}
-        <button type="button" aria-pressed={tab === option.key} onclick={() => choose(option.key)}
-          >{option.label}</button
-        >
-      {/each}
+    <h1 id="compare-heading" class="pc-display">{title}</h1>
+    <div class="pc-table-tools">
+      {#if cards.length > 1}
+        <div class="pc-table-tabs" role="group" aria-label="Arrange the cards">
+          {#each tabs as option (option.key)}
+            <button
+              type="button"
+              aria-pressed={tab === option.key}
+              onclick={() => choose(option.key)}>{option.label}</button
+            >
+          {/each}
+        </div>
+      {/if}
+      <div class="pc-table-add">{@render add()}</div>
     </div>
-    <p class="pc-table-brief pc-display" data-testid="decision-brief" aria-live="polite">
-      {tab === 'job'
-        ? handsSentence(hands)
-        : tab === 'drive'
-          ? driveSentence(ranked)
-          : briefSentence(analysis, tab)}
-    </p>
+    {#if cards.length > 1}
+      <p class="pc-table-brief" data-testid="decision-brief" aria-live="polite">
+        {tab === 'job'
+          ? handsSentence(hands)
+          : tab === 'drive'
+            ? driveSentence(ranked)
+            : briefSentence(analysis, tab)}
+      </p>
+    {/if}
   </div>
 
   <ol
     bind:this={list}
     bind:clientWidth={width}
+    bind:clientHeight={height}
     data-tab={tab === 'job' ? 'job' : 'ranked'}
     style:--columns={HAND_COLUMNS}
+    style:--count={ranked.length}
+    style:--wide={`${width}px`}
+    style:--tall={`${height}px`}
   >
     {#each items as { key, lead, card, place }, index (key)}
       <li
@@ -276,6 +312,7 @@
         data-dragging={card && drag?.name === card.name ? 'true' : undefined}
         data-target={card && target === card.name ? 'true' : undefined}
         data-leads={card?.leads ? 'true' : undefined}
+        data-unknown={card && card.value == null ? 'true' : undefined}
         data-testid={lead ? 'table-lead' : 'table-card'}
       >
         {#if lead?.job}
@@ -322,16 +359,23 @@
               style:rotate={drag?.name === card.name ? `${drag.tilt}deg` : undefined}
             >
               <span class="pc-table-photo"
-                ><CityPicture city={card.input.city} sizes="12rem" /></span
+                ><CityPicture city={card.input.city} sizes="16rem" /></span
+              >
+              <span class="pc-table-stamp"
+                ><Stamp
+                  size={64}
+                  fit={reading(card).fit}
+                  share={reading(card).share}
+                  description={`${words.rent} uses ${reading(card).percentLabel} of the ceiling`}
+                /></span
               >
               <span class="pc-table-name pc-display">{shortName(card.name)}</span>
+              <span class="pc-table-left">{leftLine(card)}</span>
             </span>
             <span class="pc-table-bar"></span>
             <span class="pc-table-words">
               <span class="pc-table-value pc-display"
-                >{card.label}{#if tab === 'job' && card.value != null}<small>
-                    left</small
-                  >{/if}</span
+                >{card.label}{#if tab === 'job' && card.value != null}<small>left</small>{/if}</span
               >
               <span class="pc-table-under">{under(card)}</span>
             </span>
@@ -341,15 +385,20 @@
     {/each}
   </ol>
 
-  <p class="pc-table-hint" aria-live="polite">
-    {#if picked}
-      {shortName(picked.name)} is picked. Now pick the city to put beside it.
-    {:else}
-      <span class="pc-table-hint-drag">Drop one card on another, or pick two,</span><span
-        class="pc-table-hint-tap">Tap two cities</span
-      > to see them side by side.
-    {/if}
-  </p>
+  {#if !items.length}
+    <div class="pc-table-blank" aria-hidden="true"><i></i><i></i><i></i></div>
+  {/if}
+  {#if cards.length > 1}
+    <p class="pc-table-hint" aria-live="polite">
+      {#if picked}
+        {shortName(picked.name)} is picked. Now pick the city to put beside it.
+      {:else}
+        <span class="pc-table-hint-drag">Drop one card on another, or pick two,</span><span
+          class="pc-table-hint-tap">Tap two cities</span
+        > to see them side by side.
+      {/if}
+    </p>
+  {/if}
 </section>
 
 {#if pair}
@@ -358,61 +407,85 @@
 
 <style>
   .pc-table {
-    margin-top: 1.75rem;
-    padding: 1.75rem 1.75rem 1.25rem;
+    position: relative;
+    display: flex;
+    min-height: max(42rem, calc(100svh - 3.5rem));
+    flex-direction: column;
     overflow: hidden;
-    border-radius: 8px;
-    background: var(--navy);
-    color: #fff;
+    padding: 0 max(3rem, calc((100% - 96rem) / 2)) 1.25rem;
+    background: var(--pink);
+    color: var(--navy);
+  }
+  .pc-table button:focus-visible,
+  .pc-table a:focus-visible {
+    outline: 3px solid var(--navy);
+    outline-offset: 3px;
   }
   .pc-table-head {
-    display: grid;
-    gap: 1.125rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem 2rem;
+    padding-top: 0.25rem;
+  }
+  h1 {
+    margin: 0;
+    font-size: clamp(2.5rem, 4.6vw, 4rem);
+    font-weight: 800;
+    line-height: 1;
+  }
+  .pc-table-brief {
+    width: 100%;
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+  .pc-table-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.75rem 1.5rem;
+    padding-top: 0.5rem;
   }
   .pc-table-tabs {
     display: flex;
-    justify-self: start;
-    padding: 0.25rem;
+    overflow: hidden;
     border-radius: 999px;
-    background: var(--navy-3);
+    background: #fff;
   }
   .pc-table-tabs button {
     min-height: 2.75rem;
-    padding: 0 1.125rem;
+    padding: 0 1rem;
     border: 0;
-    border-radius: 999px;
     background: transparent;
-    color: #fff;
+    color: var(--navy);
     font-size: 0.9375rem;
     font-weight: 600;
     white-space: nowrap;
     cursor: pointer;
   }
   .pc-table-tabs button:hover {
-    background: rgb(255 255 255 / 10%);
+    background: var(--pink-soft);
   }
   .pc-table-tabs button[aria-pressed='true'] {
-    background: var(--pink);
-    color: var(--navy);
+    background: var(--navy);
+    color: #fff;
   }
-  .pc-table button:focus-visible {
-    outline: 3px solid #fff;
-    outline-offset: 3px;
+  .pc-table-tabs button:focus-visible {
+    outline-color: var(--pink);
+    outline-offset: -5px;
   }
-  .pc-table-brief {
-    margin: 0;
-    font-size: 1.75rem;
-    font-weight: 700;
-    line-height: 1.15;
+  .pc-table-add {
+    width: 15rem;
   }
+
   ol {
+    --card: clamp(10rem, 13.5vw, 14.5rem);
     display: grid;
-    grid-auto-columns: minmax(0, 12rem);
-    grid-auto-flow: column;
-    align-items: end;
-    justify-content: center;
-    gap: 1rem;
-    margin: 1.75rem 0 0;
+    flex: 1;
+    margin: 1.5rem 0 0;
     padding: 0;
     list-style: none;
   }
@@ -420,11 +493,15 @@
     position: relative;
     min-width: 0;
   }
+  li:hover,
+  li:focus-within {
+    z-index: 4;
+  }
   li[data-dragging] {
     z-index: 5;
   }
   .pc-table-pick {
-    display: block;
+    display: grid;
     width: 100%;
     padding: 0;
     border: 0;
@@ -432,7 +509,7 @@
     background: none;
     color: inherit;
     font: inherit;
-    text-align: center;
+    text-align: left;
     cursor: grab;
     /* A finger can still scroll the page up and down; sideways moves the card. */
     touch-action: pan-y;
@@ -446,20 +523,14 @@
     position: relative;
     z-index: 1;
     display: block;
-    margin: 0 0.25rem -0.375rem;
-    padding: 0.375rem 0.375rem 0;
-    border-radius: 5px;
+    padding: 0.4375rem 0.4375rem 0.625rem;
+    border-radius: 6px;
     background: #fff;
-    box-shadow: 0 10px 22px -10px rgb(0 0 0 / 60%);
-    color: var(--navy);
-    rotate: -1.5deg;
+    box-shadow: 0 14px 26px -10px rgb(90 40 54 / 75%);
     transition:
       translate 380ms cubic-bezier(0.3, 1.45, 0.5, 1),
-      rotate 200ms ease-out,
+      rotate 260ms ease-out,
       scale 200ms ease-out;
-  }
-  li:nth-child(even) .pc-table-card {
-    rotate: 1.5deg;
   }
   li[data-dragging] .pc-table-card {
     scale: 1.06;
@@ -467,89 +538,118 @@
       rotate 120ms ease-out,
       scale 200ms ease-out;
   }
-  li[data-target] .pc-table-card,
-  .pc-table-pick[aria-pressed='true'] .pc-table-card {
-    outline: 4px solid var(--pink);
-    scale: 1.05;
-    rotate: 0deg;
-  }
   .pc-table-photo {
     display: block;
-    height: 6.25rem;
     overflow: hidden;
+    aspect-ratio: 1.4;
     border-radius: 3px;
   }
+  .pc-table-stamp {
+    position: absolute;
+    top: -1.125rem;
+    left: -1.125rem;
+    rotate: -10deg;
+    filter: drop-shadow(0 3px 5px rgb(90 40 54 / 45%));
+  }
+  .pc-table-name,
+  .pc-table-left {
+    display: block;
+    overflow: hidden;
+    padding: 0 0.25rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .pc-table-name {
-    display: flex;
-    min-height: 2.75rem;
-    align-items: center;
-    justify-content: center;
-    padding: 0.25rem 0;
-    font-size: 1.125rem;
+    padding-top: 0.5rem;
+    font-size: 1.25rem;
     font-weight: 700;
-    line-height: 1.05;
-    overflow-wrap: anywhere;
+    line-height: 1.15;
+  }
+  .pc-table-left {
+    font-size: 0.875rem;
+    line-height: 1.3;
   }
   .pc-table-bar {
-    display: block;
-    height: max(0.75rem, calc(var(--share) * 12rem));
-    border-radius: 5px 5px 0 0;
-    background: var(--navy-3);
-    transition: height 520ms cubic-bezier(0.22, 1, 0.36, 1);
-    animation: pc-table-rise 700ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
-    animation-delay: calc(var(--turn) * 50ms);
+    background: #fff;
   }
   li[data-leads] .pc-table-bar {
-    background: var(--pink);
+    background: var(--navy);
   }
-  .pc-table-words {
-    display: block;
-    padding: 0.625rem 0 0.875rem;
-    border-top: 1.5px solid #5b7191;
+  li[data-unknown] .pc-table-bar {
+    background: rgb(255 255 255 / 45%);
   }
   .pc-table-value,
   .pc-table-under {
     display: block;
     overflow: hidden;
     text-overflow: ellipsis;
-    /* One line each, so every bar stands on the same floor. */
     white-space: nowrap;
   }
   .pc-table-value {
-    font-size: 1.5rem;
+    font-size: 1.75rem;
     font-weight: 800;
     line-height: 1.1;
   }
-  li[data-leads] .pc-table-value {
-    color: var(--pink);
+  .pc-table-value small {
+    margin-left: 0.25rem;
+    font-family: var(--font-sans);
+    font-size: 0.8125rem;
+    font-weight: 500;
   }
   .pc-table-under {
     margin-top: 0.125rem;
-    color: var(--mist);
     font-size: 0.8125rem;
-    line-height: 1.25;
+    line-height: 1.3;
   }
   .pc-table-hint {
     margin: 0;
-    padding-top: 0.25rem;
-    color: var(--mist);
+    padding-top: 1rem;
     font-size: 0.9375rem;
     text-align: center;
   }
   .pc-table-hint-tap {
     display: none;
   }
-  .pc-table-job {
-    padding: 0.875rem 1rem 0.75rem;
+
+  .pc-table-blank {
+    position: absolute;
+    inset: 11rem 0 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+  .pc-table-blank i {
+    width: clamp(6rem, 22vw, 15rem);
+    aspect-ratio: 1;
+    margin: 0 -0.75rem;
+    border: 2px dashed var(--navy);
     border-radius: 8px;
-    background: var(--navy-3);
+    background: rgb(255 255 255 / 35%);
+    rotate: -8deg;
+  }
+  .pc-table-blank i:nth-child(2) {
+    z-index: 1;
+    background: #fad3da;
+    rotate: 0deg;
+    translate: 0 -0.75rem;
+  }
+  .pc-table-blank i:nth-child(3) {
+    rotate: 8deg;
+  }
+
+  .pc-table-job {
+    padding: 1rem 1.125rem 0.875rem;
+    border-radius: 8px;
+    background: var(--navy);
+    box-shadow: 0 14px 26px -10px rgb(90 40 54 / 80%);
+    color: #fff;
     animation: pc-table-appear 320ms ease-out backwards;
   }
   .pc-table-job h2,
   .pc-table-loose {
     margin: 0;
-    color: #fff;
-    font-size: 1.375rem;
+    font-size: 1.625rem;
     font-weight: 800;
     line-height: 1.05;
     overflow-wrap: anywhere;
@@ -558,7 +658,7 @@
     overflow: hidden;
     margin: 0.25rem 0 0;
     color: var(--mist);
-    font-size: 0.8125rem;
+    font-size: 0.875rem;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -567,19 +667,19 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
-    margin-top: 0.5rem;
+    margin-top: 0.625rem;
   }
   .pc-table-step strong {
-    font-size: 1.5rem;
+    font-size: 1.625rem;
     font-weight: 800;
   }
   .pc-table-step button {
     width: 2.75rem;
     height: 2.75rem;
     flex: none;
-    border: 1.5px solid #8c9bb0;
+    border: 0;
     border-radius: 50%;
-    background: transparent;
+    background: var(--navy-3);
     color: #fff;
     font-size: 1.25rem;
     line-height: 1;
@@ -587,8 +687,10 @@
     touch-action: manipulation;
   }
   .pc-table-step button:hover:not(:disabled) {
-    border-color: #fff;
-    background: rgb(255 255 255 / 10%);
+    background: #3b5578;
+  }
+  .pc-table-step button:focus-visible {
+    outline-color: #fff;
   }
   .pc-table-step button:disabled {
     opacity: 0.4;
@@ -600,78 +702,121 @@
     place-items: center;
     margin-top: 0.75rem;
     padding: 0.75rem;
-    border: 2px dashed #5b7191;
+    border: 2px dashed var(--navy);
     border-radius: 8px;
-    color: #fff;
+    color: var(--navy);
     font-weight: 600;
     text-align: center;
     text-decoration: none;
   }
   .pc-table-empty:hover {
-    border-color: #fff;
-  }
-  .pc-table-empty:focus-visible {
-    outline: 3px solid #fff;
-    outline-offset: 3px;
-  }
-  .pc-table-value small {
-    margin-left: 0.25rem;
-    font-family: var(--font-sans);
-    font-size: 0.8125rem;
-    font-weight: 500;
+    background: rgb(255 255 255 / 35%);
   }
 
-  /* Each job over its hand of towns, the hands side by side. */
+  @media (max-width: 1280px) {
+    .pc-table-tools {
+      column-gap: 1.125rem;
+    }
+    .pc-table-tabs button {
+      padding: 0 0.8125rem;
+    }
+    .pc-table-add {
+      width: 12.5rem;
+    }
+  }
   @media (min-width: 761px) {
-    ol[data-tab='job'] {
-      grid-auto-flow: row;
+    /* Every card on its bar. The bars share the height the page has left. */
+    [data-tab='ranked'] {
+      /* The bars are sized from this box, so they mustn't push it in return. */
+      contain: size;
+      min-height: 24rem;
+      grid-auto-columns: minmax(0, 13rem);
+      grid-auto-flow: column;
+      align-items: end;
+      justify-content: center;
+      gap: 0.875rem;
+    }
+    [data-tab='ranked'] li {
+      --column-width: min(13rem, (var(--wide) - (var(--count) - 1) * 0.875rem) / var(--count));
+      --room: calc(var(--tall) - var(--column-width) * 0.72 - 6.25rem);
+    }
+    [data-tab='ranked'] .pc-table-card {
+      margin-bottom: 0.625rem;
+      rotate: -1.5deg;
+    }
+    [data-tab='ranked'] li:nth-child(even) .pc-table-card {
+      rotate: 1.5deg;
+    }
+    .pc-table-bar,
+    .pc-table-words {
+      grid-area: 2 / 1;
+    }
+    .pc-table-bar {
+      height: max(4.75rem, var(--share) * var(--room));
+      border-radius: 6px 6px 0 0;
+      transition: height 520ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .pc-table-words {
+      min-width: 0;
+      padding: 0.75rem 0.375rem 0;
+      text-align: center;
+    }
+    li[data-leads] .pc-table-words {
+      color: #fff;
+    }
+
+    /* Each job over its hand of towns, the hands side by side. */
+    [data-tab='job'] {
       grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+      align-content: safe center;
       align-items: start;
-      justify-content: stretch;
-      gap: 0;
     }
     [data-tab='job'] li {
+      --slip: min(var(--card) * 0.94, (100% - 2.5rem - var(--card)) / var(--gaps, 1));
       grid-column: var(--column);
       grid-row: calc(var(--row) + 1);
-      width: min(9.75rem, calc((100% - 1.75rem) / var(--in-hand, 1)));
+      width: var(--card);
       justify-self: center;
-      left: calc(var(--off, 0) * min(9.75rem, (100% - 1.75rem) / var(--in-hand, 1)));
+      left: calc(var(--off, 0) * var(--slip));
+      padding-bottom: 2.25rem;
     }
     [data-tab='job'] li[data-lead] {
       grid-row: var(--row);
-      width: min(18rem, calc(100% - 1.5rem));
-      margin-bottom: 1.5rem;
+      width: min(17.5rem, calc(100% - 1.5rem));
+      padding-bottom: 2.75rem;
     }
     [data-tab='job'] li[data-lead='empty'] {
       grid-row: var(--row) / span 2;
     }
+    .pc-table-job {
+      rotate: -1.5deg;
+    }
+    li:nth-child(even) .pc-table-job {
+      rotate: 1.5deg;
+    }
     .pc-table-empty {
-      min-height: 9.5rem;
-      margin-top: 1.5rem;
+      min-height: 11rem;
+      margin-top: 2.25rem;
     }
     .pc-table-loose {
-      padding-top: 0.875rem;
+      padding-top: 1rem;
       text-align: center;
     }
-    [data-tab='job'] .pc-table-words {
-      padding-bottom: 1.5rem;
-    }
     [data-tab='job'] .pc-table-pick {
-      margin-top: calc(var(--off) * var(--off) * 0.375rem);
+      margin-top: var(--dip);
     }
     [data-tab='job'] .pc-table-card {
-      rotate: calc(var(--off) * 4deg);
+      rotate: var(--tilt);
     }
-    [data-tab='job'] li[data-target] .pc-table-card,
-    [data-tab='job'] .pc-table-pick[aria-pressed='true'] .pc-table-card {
-      rotate: 0deg;
-    }
-    [data-tab='job'] .pc-table-bar {
-      height: 0;
-      animation: none;
-    }
+    [data-tab='job'] .pc-table-bar,
     [data-tab='job'] .pc-table-words {
-      border-top-color: transparent;
+      display: none;
+    }
+    li[data-target] .pc-table-pick .pc-table-card,
+    li .pc-table-pick[aria-pressed='true'] .pc-table-card {
+      outline: 4px solid var(--navy);
+      scale: 1.05;
+      rotate: 0deg;
     }
   }
   @keyframes pc-table-appear {
@@ -680,22 +825,22 @@
       translate: 0 -0.75rem;
     }
   }
-  @keyframes pc-table-rise {
-    from {
-      height: 0;
-    }
-  }
 
   /* On a phone the same cards lie in a list, with the bars running sideways. */
   @media (max-width: 760px) {
     .pc-table {
-      padding: 1.125rem;
+      min-height: calc(100svh - 3.5rem);
+      padding: 0 1rem 1.25rem;
     }
     .pc-table-brief {
-      font-size: 1.375rem;
+      font-size: 1.0625rem;
+    }
+    .pc-table-tools,
+    .pc-table-add {
+      width: 100%;
     }
     .pc-table-tabs {
-      justify-self: stretch;
+      flex: 1;
     }
     .pc-table-tabs button {
       flex: 1 1 auto;
@@ -703,42 +848,59 @@
       font-size: 0.8125rem;
     }
     ol {
-      grid-auto-columns: auto;
-      grid-auto-flow: row;
-      justify-content: stretch;
+      flex: none;
       gap: 0.375rem;
-      margin: 1.25rem -0.5rem 1rem;
+      margin: 1.25rem -0.5rem 0;
+    }
+    li[data-lead] {
+      margin: 0.75rem 0.5rem 0.25rem;
+    }
+    li[data-lead]:first-child {
+      margin-top: 0;
     }
     .pc-table-pick {
-      display: grid;
-      grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+      grid-template-columns: 5rem minmax(0, 1fr) auto;
       gap: 0.125rem 0.75rem;
       align-items: end;
       padding: 0.5rem;
-      text-align: left;
       cursor: pointer;
       touch-action: manipulation;
     }
     .pc-table-pick[aria-pressed='true'] {
-      background: var(--navy-3);
+      background: rgb(255 255 255 / 45%);
     }
     .pc-table-card,
     .pc-table-words {
       display: contents;
     }
     .pc-table-photo {
-      height: 3.5rem;
-      grid-row: 1 / 4;
+      width: 5rem;
+      aspect-ratio: auto;
+      height: 3.75rem;
+      grid-area: 1 / 1 / 4 / 2;
       align-self: center;
       border: 3px solid #fff;
       border-radius: 5px;
     }
+    .pc-table-stamp {
+      position: relative;
+      top: auto;
+      left: auto;
+      width: 2.25rem;
+      grid-area: 1 / 1 / 4 / 2;
+      place-self: start;
+      margin: -0.375rem 0 0 -0.375rem;
+    }
+    .pc-table-stamp :global(svg) {
+      width: 100%;
+      height: auto;
+    }
+    .pc-table-left {
+      display: none;
+    }
     .pc-table-name {
-      min-height: 0;
-      justify-content: flex-start;
       padding: 0;
       grid-area: 1 / 2;
-      color: #fff;
     }
     .pc-table-value {
       grid-area: 1 / 3;
@@ -750,18 +912,10 @@
     }
     .pc-table-bar {
       width: max(0.25rem, calc(var(--share) * 100%));
-      height: 0.5rem;
+      height: 0.625rem;
       grid-area: 3 / 2 / auto / 4;
-      border-radius: 4px;
-      background: #5b7191;
-      animation: none;
+      border-radius: 5px;
       transition: width 520ms cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    li[data-lead] {
-      margin: 0.75rem 0.5rem 0.25rem;
-    }
-    li[data-lead]:first-child {
-      margin-top: 0;
     }
     .pc-table-hint-drag {
       display: none;

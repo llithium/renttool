@@ -54,7 +54,9 @@ export function rankCards(cards: readonly TableCard[], order: TableOrder): Ranke
       label:
         value == null
           ? order === 'drive'
-            ? 'No job'
+            ? card.job
+              ? 'Not timed'
+              : 'No job'
             : 'No estimate'
           : order === 'drive'
             ? minutes(value)

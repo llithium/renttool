@@ -95,3 +95,14 @@ export function handsSentence(hands: readonly Hand[]): string {
     return `${first.job.title} and ${second.job.title} come out even at ${money(first.value)} a month.`;
   return `${first.job.title} leaves the most: ${money(first.value)} a month in ${first.town}, ${money(gap)} more than ${second.job.title} in ${second.town}.`;
 }
+
+/** How one card is held: turned and lowered by how far it is from the middle of its hand. */
+export function holdCard(
+  position: number,
+  size: number
+): { off: number; tilt: number; dip: number } {
+  const off = position - (size - 1) / 2;
+  const spread = size > 1 ? Math.min(8, 18 / (size - 1)) : 0;
+  const tilt = off * spread;
+  return { off, tilt, dip: Math.round(tilt * tilt * 0.16) };
+}

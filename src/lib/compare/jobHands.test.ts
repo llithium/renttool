@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { analyzeComparison } from './decision';
-import { dealHands, handsSentence, placeHands, HAND_COLUMNS, type TableJob } from './jobHands';
+import {
+  dealHands,
+  handsSentence,
+  holdCard,
+  placeHands,
+  HAND_COLUMNS,
+  type TableJob
+} from './jobHands';
 import type { TableCard } from './cardTable';
 import type { City } from '$lib/types';
 
@@ -75,6 +82,14 @@ describe('placing hands in rows', () => {
   it('starts a new row when the next hand would not fit', () => {
     expect(placeHands([3, 3, 2], 5).map(({ row }) => row)).toEqual([0, 1, 1]);
     expect(placeHands([8], 5)).toEqual([{ row: 0, start: 1, end: HAND_COLUMNS + 1 }]);
+  });
+});
+
+describe('holding a card', () => {
+  it('fans a hand evenly and keeps a big one from turning too far', () => {
+    expect(holdCard(0, 1)).toEqual({ off: 0, tilt: 0, dip: 0 });
+    expect(holdCard(0, 3).tilt).toBe(-holdCard(2, 3).tilt);
+    expect(holdCard(7, 8).tilt).toBeCloseTo(9);
   });
 });
 

@@ -11,6 +11,7 @@
   import { createUrlSync } from '$lib/urlSync.svelte';
   import { computeBudget } from '$lib/budget';
   import { money } from '$lib/format';
+  import { markScrolledBelow } from '$lib/overscroll';
   import type { CitySuggestion } from '$lib/types';
   import TopBar from '$lib/components/postcard/TopBar.svelte';
   import HousingToggle from '$lib/components/postcard/HousingToggle.svelte';
@@ -101,6 +102,17 @@
       searchHref: jobSearchHref(job)
     }))
   );
+  const counted = (total: number, one: string, many: string) =>
+    `${NUMBER_WORDS[total] ?? total} ${total === 1 ? one : many}`;
+  let title = $derived.by(() => {
+    if (plan.jobs.length) {
+      const jobs = counted(plan.jobs.length, 'job', 'jobs');
+      return loose.length
+        ? `${jobs}, ${counted(loose.length, 'city', 'cities').toLowerCase()}`
+        : `${jobs}, and where you'd live`;
+    }
+    return count >= 2 ? `${NUMBER_WORDS[count]} offers, side by side` : 'Compare offers';
+  });
   let loose = $derived(
     paired.filter((pair) => !pair.input.jobId || !plan.jobById(pair.input.jobId))
   );
@@ -233,7 +245,9 @@
     );
     salaries.sync(plan.comparisonEntries);
     hydrated = true;
+    const unmark = markScrolledBelow();
     return () => {
+      unmark();
       teardown();
       stopAreas();
     };
@@ -249,32 +263,59 @@
 </svelte:head>
 
 <main id="main-content" tabindex="-1" data-hydrated={hydrated ? 'true' : 'false'}>
-  <div class="pc-wrap">
-    <TopBar>
-      {#if plan.activeCity}
-        <a class="pc-btn" href={plan.buildHref('/city')}>Back to {plan.activeCity.city}</a>
-      {/if}
-      {#snippet end()}
-        <HousingToggle
-          value={housing}
-          onchange={(value) => plan.setOptions({ ...plan.options, housing: value })}
+  <CardTable
+    {title}
+    cards={tableCards}
+    jobs={tableJobs}
+    {analysis}
+    bind:criterion
+    {housing}
+    options={plan.options}
+    {hrefFor}
+    onsalary={(id, salary) => plan.updateJob(id, { salary })}
+  >
+    {#snippet bar()}
+      <TopBar>
+        {#if plan.activeCity}
+          <a class="pc-btn" href={plan.buildHref('/city')}>Back to {plan.activeCity.city}</a>
+        {/if}
+        {#snippet end()}
+          <HousingToggle
+            value={housing}
+            onchange={(value) => plan.setOptions({ ...plan.options, housing: value })}
+          />
+        {/snippet}
+      </TopBar>
+    {/snippet}
+    {#snippet add()}
+      {#if plan.comparisonFull}
+        <p class="pc-cmp-msg">
+          That's {NUMBER_WORDS[plan.comparisonLimit].toLowerCase()} cities, the most a comparison holds.
+        </p>
+      {:else}
+        <PlaceSearch
+          variant="add"
+          id="compare-city-input"
+          label={count ? 'Add a city' : 'Add your first city'}
+          placeholder="Any US city"
+          {housing}
+          onselect={(suggestion) => void addCity(suggestion)}
         />
-      {/snippet}
-    </TopBar>
+      {/if}
+      <p class={message ? 'pc-cmp-msg' : 'sr-only'} aria-live="polite">{message}</p>
+      {#if hydrated && !count && !plan.jobs.length}
+        <p class="pc-cmp-msg">
+          Nothing to compare yet. Add a city here, or open one and press Add to compare.
+        </p>
+      {/if}
+    {/snippet}
+  </CardTable>
 
-    <section class="pc-cmp-hero" aria-labelledby="compare-heading">
-      <h1 id="compare-heading" class="pc-cmp-title pc-display">
-        {plan.jobs.length
-          ? `${NUMBER_WORDS[plan.jobs.length]} ${plan.jobs.length === 1 ? 'job' : 'jobs'}, and where you'd live`
-          : count >= 2
-            ? `${NUMBER_WORDS[count]} offers, side by side`
-            : 'Compare offers'}
-      </h1>
-      <p class="pc-lede">
+  <div class="pc-wrap">
+    {#if count || plan.jobs.length}
+      <p class="pc-lede pc-cmp-lede">
         {#if plan.jobs.length}
-          Each saved job leads its own rack, with the towns you picked from its commute search after
-          it. Those towns share the job's salary and show the drive on the front; other cities keep
-          their own salary.
+          Towns picked for a job share its salary; other cities keep their own.
         {:else}
           Each city keeps its own salary.
         {/if} The stamp shows how much of that salary's rent ceiling a typical
@@ -285,19 +326,6 @@
             : 'shared two-bedroom'}
         uses.
       </p>
-    </section>
-
-    {#if count >= 2}
-      <CardTable
-        cards={tableCards}
-        jobs={tableJobs}
-        {analysis}
-        bind:criterion
-        {housing}
-        options={plan.options}
-        {hrefFor}
-        onsalary={(id, salary) => plan.updateJob(id, { salary })}
-      />
     {/if}
 
     {#snippet rackCard(
@@ -377,29 +405,7 @@
           {@render rackCard(pair.view, pair.input, null, null)}
         {/each}
       </section>
-    {:else if hydrated}
-      <p class="pc-lede">
-        Nothing to compare yet. Add a city below, or open one and press Add to compare.
-      </p>
     {/if}
-
-    <div class="pc-cmp-add">
-      {#if plan.comparisonFull}
-        <p class="pc-lede">
-          That's {NUMBER_WORDS[plan.comparisonLimit].toLowerCase()} cities, the most a comparison holds.
-        </p>
-      {:else}
-        <PlaceSearch
-          variant="add"
-          id="compare-city-input"
-          label={count ? 'Add a city' : 'Add your first city'}
-          placeholder="City or city, state"
-          {housing}
-          onselect={(suggestion) => void addCity(suggestion)}
-        />
-      {/if}
-      <p class={message ? 'pc-cmp-msg' : 'sr-only'} aria-live="polite">{message}</p>
-    </div>
 
     <CostsSection
       id="compare"
@@ -607,16 +613,11 @@
 <style>
   main {
     min-height: 100vh;
+    background: var(--canvas);
     outline: none;
   }
-  .pc-cmp-hero {
-    padding-top: 1.5rem;
-  }
-  .pc-cmp-title {
-    margin: 0;
-    font-size: 4.75rem;
-    font-weight: 800;
-    line-height: 0.92;
+  .pc-cmp-lede {
+    margin-top: 3rem;
   }
   .pc-cmp-rack {
     display: grid;
@@ -654,13 +655,9 @@
   .pc-cmp-pick:hover {
     border-color: var(--navy);
   }
-  .pc-cmp-add {
-    margin-top: 1rem;
-  }
   .pc-cmp-msg {
-    margin: 0.75rem 0 0;
-    color: var(--muted);
-    font-size: 0.875rem;
+    margin: 0.625rem 0 0;
+    font-size: 0.9375rem;
   }
   .pc-cmp-money,
   .pc-cmp-dots {
@@ -875,9 +872,6 @@
     }
   }
   @media (max-width: 600px) {
-    .pc-cmp-title {
-      font-size: 3rem;
-    }
     .pc-cmp-money,
     .pc-cmp-dots {
       padding: 1rem;

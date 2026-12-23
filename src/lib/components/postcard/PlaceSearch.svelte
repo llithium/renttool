@@ -11,7 +11,7 @@
   /**
    * City autocomplete in the postcard look. `pill` sits in the top bar, `line`
    * is the handwritten address line on the home card, and `add` adds a city to
-   * a comparison and clears itself afterwards.
+   * the comparison from one short line and clears itself afterwards.
    */
   let {
     onselect,
@@ -286,8 +286,7 @@
   }
 
   /* Top bar pill */
-  [data-variant='pill'] .pc-search-field,
-  [data-variant='add'] .pc-search-field {
+  [data-variant='pill'] .pc-search-field {
     height: 2.75rem;
     padding: 0 1rem;
     border: 1.5px solid var(--navy);
@@ -299,15 +298,19 @@
     width: 10rem;
   }
   [data-variant='add'] .pc-search-field {
-    height: 3.5rem;
-    border: 2px dashed #9aa6b2;
-    border-radius: 8px;
-    background: transparent;
+    height: 2.75rem;
+    border-bottom: 1.5px solid var(--navy);
     font-size: 1rem;
   }
   [data-variant='add'] .pc-search-label {
     color: var(--navy);
     font-weight: 600;
+  }
+  [data-variant='add'] input::placeholder {
+    color: #4b3c4c;
+  }
+  [data-variant='add'] .pc-search-note {
+    color: var(--navy);
   }
   .pc-search-field:focus-within {
     outline: 2px solid var(--navy);

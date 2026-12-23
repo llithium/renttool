@@ -146,11 +146,18 @@ test('ranks the cards by the figure you choose', async ({ page }) => {
   await expect(page.getByTestId('decision-brief')).toContainText('has the lowest rent');
   await settled(page);
 
+  // The cards fill the first screen, and the tallest bar uses the room under them.
+  const screen = page.viewportSize()!.height;
+  const table = (await page.locator('.pc-table').boundingBox())!;
+  expect(table.y).toBe(0);
+  expect(table.height).toBeGreaterThan(screen * 0.9);
+
   // Every bar stands on the same floor, tallest for the dearest city.
   const bars = await cards
     .locator('.pc-table-bar')
     .evaluateAll((all) => all.map((bar) => bar.getBoundingClientRect().toJSON() as DOMRect));
   expect(new Set(bars.map((bar) => Math.round(bar.bottom))).size).toBe(1);
+  expect(Math.max(...bars.map((bar) => bar.height))).toBeGreaterThan(screen * 0.2);
   expect(bars.map((bar) => bar.height)).toEqual(
     bars.map((bar) => bar.height).sort((a, b) => a - b)
   );
