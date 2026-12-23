@@ -79,6 +79,27 @@ describe('buildSearchLinks', () => {
     expect(zillow.capDescription).toBeUndefined();
   });
 
+  it('searches the map around a small town instead of looking it up by name', () => {
+    const hollyHills = { city: 'Holly Hills', state: 'CO', lat: 39.6678, lng: -104.9216 };
+    const zillow = buildSearchLinks({ ...hollyHills, pop: 2572 }, 1500, '1br', job)[0];
+    expect(zillow.url).toMatch(/^https:\/\/www\.zillow\.com\/homes\/for_rent\/\?/);
+    const { mapBounds, filterState } = zillowState(zillow.url);
+    expect(mapBounds.south).toBeLessThan(hollyHills.lat);
+    expect(mapBounds.north).toBeGreaterThan(hollyHills.lat);
+    expect(mapBounds.west).toBeLessThan(hollyHills.lng);
+    expect(mapBounds.east).toBeGreaterThan(hollyHills.lng);
+    expect(filterState).toMatchObject({ mp: { max: 1500 }, comMax: { value: 45 } });
+
+    // Still pinned to the map without a rent target or commute.
+    const bare = buildSearchLinks({ ...hollyHills, pop: 2572 }, null)[0];
+    expect(zillowState(bare.url).mapBounds).toEqual(mapBounds);
+    expect(bare.prefiltered).toBe(false);
+
+    // A larger or unknown population keeps the city page and its boundary.
+    for (const pop of [50_000, null])
+      expect(buildSearchLinks({ ...hollyHills, pop }, 1500)[0].url).toContain('/holly-hills-co/');
+  });
+
   it('leaves the other sites without a commute', () => {
     const links = buildSearchLinks(tampa, 1500, '1br', job);
     expect(links.slice(1).every((link) => !link.commuteDescription)).toBe(true);

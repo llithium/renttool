@@ -25,19 +25,39 @@ export interface ListingCommute {
   rushHour: boolean;
 }
 
+interface SearchCity {
+  city: string;
+  state: string;
+  lat?: number;
+  lng?: number;
+  pop?: number | null;
+}
+
 /**
- * Build apartment-search links and describe which providers support a rent cap.
- * With no rent target the sites open to the whole city; a commute still
- * narrows Zillow to homes within that drive of the job.
+ * Zillow's city URLs are looked up by name alone, and small places can land on
+ * a namesake (holly-hills-co opens Conroe, Texas). Below this population, search the
+ * map around the town's coordinates instead.
  */
-export function buildSearchLinks(
-  city: { city: string; state: string },
-  rentTarget: number | null,
-  housing: HousingChoice = '1br',
-  commute: ListingCommute | null = null
-): SearchLink[] {
-  const maxRent = rentTarget == null ? null : housingSearchBudget(rentTarget, housing);
-  const parts = {
+const NAME_LOOKUP_MIN_POP = 20_000;
+/** Miles from the town's center to each edge of that map. */
+const AREA_MILES = 2;
+
+/** The map to search for a town too small to look up by name, else null. */
+function searchArea({ lat, lng, pop }: SearchCity) {
+  if (lat == null || lng == null || pop == null || pop >= NAME_LOOKUP_MIN_POP) return null;
+  const dLat = AREA_MILES / 69;
+  const dLng = dLat / Math.cos((lat * Math.PI) / 180);
+  const round = (value: number) => Number(value.toFixed(4));
+  return {
+    west: round(lng - dLng),
+    east: round(lng + dLng),
+    south: round(lat - dLat),
+    north: round(lat + dLat)
+  };
+}
+
+function urlParts(city: SearchCity) {
+  return {
     city: city.city,
     state: city.state.toUpperCase(),
     slug: city.city
@@ -46,15 +66,32 @@ export function buildSearchLinks(
       .replace(/^-|-$/g, ''),
     st: city.state.toLowerCase()
   };
-  const capped = maxRent == null ? 0 : Math.floor(maxRent / 100) * 100;
+}
+
+/**
+ * Zillow's rentals in a city, under the rent target when there is one and
+ * within a drive of the job when there's a commute. Small towns open to the map
+ * around them.
+ */
+export function buildZillowLink(
+  city: SearchCity,
+  rentTarget: number | null,
+  housing: HousingChoice = '1br',
+  commute: ListingCommute | null = null
+): SearchLink {
+  const maxRent = rentTarget == null ? null : housingSearchBudget(rentTarget, housing);
+  const parts = urlParts(city);
   const beds = housing === '1br' ? 1 : 2;
-  const zillowCity = `https://www.zillow.com/${parts.slug}-${parts.st}/rentals/`;
+  const area = searchArea(city);
+  const base = area
+    ? 'https://www.zillow.com/homes/for_rent/'
+    : `https://www.zillow.com/${parts.slug}-${parts.st}/rentals/`;
 
   // Zillow reads its whole search from this one JSON parameter. The commute
   // fields (comDest, comMax, comTime, commuteLat/Lng) are the ones its own
   // commute filter writes; it takes any minute limit, not just its 15-60 menu.
   const zState =
-    maxRent == null && !commute
+    maxRent == null && !commute && !area
       ? null
       : {
           usersSearchTerm: `${parts.city}, ${parts.state}`,
@@ -78,22 +115,39 @@ export function buildSearchLinks(
               : {})
           },
           isListVisible: true,
+          ...(area ? { isMapVisible: true, mapBounds: area } : {}),
           ...(commute ? { commuteLat: commute.lat, commuteLng: commute.lng } : {})
         };
 
+  return {
+    provider: 'zillow',
+    providerName: 'Zillow',
+    capDescription: maxRent == null ? undefined : `under ${money(maxRent)}`,
+    commuteDescription: commute
+      ? `${commute.maximum}-minute ${commute.rushHour ? 'rush-hour' : 'off-peak'} drive`
+      : undefined,
+    url: zState ? `${base}?searchQueryState=${encodeURIComponent(JSON.stringify(zState))}` : base,
+    prefiltered: maxRent != null || commute != null
+  };
+}
+
+/**
+ * Build apartment-search links and describe which providers support a rent cap.
+ * With no rent target the sites open to the whole city; a commute still
+ * narrows Zillow to homes within that drive of the job.
+ */
+export function buildSearchLinks(
+  city: SearchCity,
+  rentTarget: number | null,
+  housing: HousingChoice = '1br',
+  commute: ListingCommute | null = null
+): SearchLink[] {
+  const maxRent = rentTarget == null ? null : housingSearchBudget(rentTarget, housing);
+  const parts = urlParts(city);
+  const capped = maxRent == null ? 0 : Math.floor(maxRent / 100) * 100;
+
   return [
-    {
-      provider: 'zillow',
-      providerName: 'Zillow',
-      capDescription: maxRent == null ? undefined : `under ${money(maxRent)}`,
-      commuteDescription: commute
-        ? `${commute.maximum}-minute ${commute.rushHour ? 'rush-hour' : 'off-peak'} drive`
-        : undefined,
-      url: zState
-        ? `${zillowCity}?searchQueryState=${encodeURIComponent(JSON.stringify(zState))}`
-        : zillowCity,
-      prefiltered: zState != null
-    },
+    buildZillowLink(city, rentTarget, housing, commute),
     maxRent != null && capped >= 500
       ? {
           provider: 'apartments',
