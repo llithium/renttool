@@ -19,7 +19,7 @@
     "data:update": "python3 scripts/update-data.py",
     "data:check": "python3 scripts/update-data.py --check",
     "data:update:rents": "python3 scripts/build-apartment-list-data.py",
-    "data:profiles": "python3 scripts/build-place-profiles.py --year 2024",
+    "data:profiles": "python3 scripts/build-place-profiles.py --year 2024 && python3 scripts/build-rent-spread.py",
     "data:state-tax": "python3 scripts/build-state-tax-data.py",
     "data:places": "python3 scripts/build-places-data.py",
     "data:traffic": "python3 scripts/build-rush-hour-data.py",

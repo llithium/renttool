@@ -6,8 +6,8 @@
   import { createSalaryField } from '$lib/salaryField.svelte';
   import HomeView from '$lib/components/postcard/HomeView.svelte';
 
-  // Home always shows the start page. The last session still fills in the
-  // salary, housing, and comparison, and the city page lives at /city.
+  // Home never jumps to the last city, which lives at /city. The last session fills
+  // in the salary and housing, and its saved jobs and cities decide the look.
   let hydrated = $state(false);
   let salaryTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -32,7 +32,14 @@
     }
     salary.reseed(plan.salary);
     hydrated = true;
+    // The colour past the top of the page matches the map, and past the bottom the footer.
+    const root = document.documentElement;
+    const mark = () => root.toggleAttribute('data-below', scrollY > innerHeight / 2);
+    mark();
+    addEventListener('scroll', mark, { passive: true });
     return () => {
+      removeEventListener('scroll', mark);
+      root.removeAttribute('data-below');
       clearTimeout(salaryTimer);
       plan.flushPersistence();
     };
@@ -40,6 +47,8 @@
 </script>
 
 <svelte:head>
+  <!-- Not deferred: it has to run before the first paint. -->
+  <script src="/saved-places.js"></script>
   <title>Renttool · Find your city. Know your rent.</title>
   <meta
     name="description"
@@ -55,12 +64,13 @@
 </svelte:head>
 
 <main id="main-content" tabindex="-1" data-hydrated={hydrated ? 'true' : 'false'}>
-  <HomeView presentation={plan} {salary} />
+  <HomeView presentation={plan} {salary} ready={hydrated} />
 </main>
 
 <style>
   main {
     min-height: 100vh;
+    background: var(--canvas);
     outline: none;
   }
 </style>

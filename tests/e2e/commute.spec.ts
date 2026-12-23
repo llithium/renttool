@@ -84,7 +84,7 @@ test('finds towns within a drive of a job and reads their rent against the offer
 }) => {
   await page.goto('/?salary=58000');
   await hydrated(page);
-  await page.getByRole('link', { name: 'Search by commute instead' }).click();
+  await page.getByRole('link', { name: 'Search by commute' }).click();
   await expect(page).toHaveURL(/\/commute\?salary=58000$/);
   await hydrated(page);
   await expect(page.getByRole('heading', { level: 1, name: 'Start from the job.' })).toBeVisible();

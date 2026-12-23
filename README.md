@@ -6,7 +6,9 @@ when a city has no photo), and on the back the rent there, your rent ceiling as 
 what you'd keep each month, and a map of nearby towns coloured by whether rent fits. Below
 the card: where the money goes, nearby towns against your ceiling, a short Wikipedia lead,
 city facts, and pre-filtered searches on Zillow, Apartments.com, Zumper, and HotPads.
-The home page at `/` always starts fresh, even with a saved plan, and keeps a link back to your last city. Each city
+The home page at `/` is a 3D map where each city stands as tall as its rent, under a glass
+ceiling set by your salary. Once you save jobs or cities it shows those first instead, each on
+its own plate, with a link to the whole country. It keeps a link back to your last city. Each city
 opens at `/city`, and older `/?city=` links redirect there. The `/compare` view compares up to five cities with an
 independent salary and optional entered take-home pay for each comparison entry.
 The plan shows the salary saved in Compare and offers an explicit update when it differs.
@@ -221,6 +223,12 @@ to the [Apartment List Terms of Service](https://www.apartmentlist.com/about/ter
 deployment is intended for the maintainer's private, non-commercial use; review the terms
 again before making it public or using it commercially. The app keeps this attribution in
 its footer.
+
+The home page's "84% of US cities and towns" is counted over every SimpleMaps place, about 30,000,
+each at the rent its own page would show, because the rent cities on the map are mostly larger and
+dearer. `python3 scripts/build-rent-spread.py` counts them from the bundled files into
+`src/lib/data/rent-spread.json`; `data:update` and `data:profiles` run it, and `test:data` fails if
+it falls behind.
 
 ### Annual Census city-facts refresh
 

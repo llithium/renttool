@@ -54,9 +54,7 @@ test('merges delayed results without duplicate cities or changing the keyboard c
   await expect(page.getByRole('option', { name: 'San Diego, CA', exact: true })).toHaveCount(1);
   await expect(list.locator('[aria-selected="true"]')).toHaveAttribute('aria-label', chosen!);
   await input.press('Enter');
-  await expect(
-    page.getByRole('heading', { level: 1, name: chosen!.split(',')[0], exact: true })
-  ).toBeVisible();
+  await expect(page.getByRole('group', { name: chosen!, exact: true })).toBeVisible();
   await expect(list).toHaveCount(0);
 });
 

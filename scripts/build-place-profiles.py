@@ -3,7 +3,7 @@
 
 Writes two files:
   src/lib/server/place-profiles.json  every SimpleMaps place with data (server only)
-  src/lib/data/seed-profiles.json     price level and local tax for the bundled rent cities
+  src/lib/data/seed-profiles.json     price level, local tax, and position of the bundled rent cities
 
 Sources (all public, no keys):
   - Census ACS 5-year table-based Summary File and the place Gazetteer (facts, rent by bedrooms)
@@ -521,7 +521,7 @@ def build(year: int, directory: Path) -> None:
     if len(profiles) < MIN_PROFILES:
         raise ValueError(f"Refusing to write only {len(profiles)} place profiles")
 
-    # Seed cities: price level and local tax, matched by name, else by the nearest place.
+    # Seed cities: price level, local tax, and position, matched by name, else by the nearest place.
     seeds: dict[str, list[object]] = {}
     located = [(value[0], value[1], value) for value in by_key.values()]
     for name in rents:
@@ -536,9 +536,10 @@ def build(year: int, directory: Path) -> None:
             match = nearest[2]
             tax = taxes.for_place(city, state, match[2], geoid)
         else:
+            point = (match[0], match[1])
             tax = match[4][8]
         area = area_for_county(match[2])
-        seeds[name] = [area_index[area] if area else None, tax]
+        seeds[name] = [area_index[area] if area else None, tax, round(point[0], 3), round(point[1], 3)]
 
     meta = {
         "census": {
@@ -565,16 +566,18 @@ def build(year: int, directory: Path) -> None:
         {"meta": meta, "areas": areas_out, "localTaxes": taxes.definitions, "places": dict(sorted(profiles.items()))},
     )
     # The seed file ships to the browser: keep only the areas and taxes seed cities use.
-    used_taxes = sorted({tax for _, tax in seeds.values() if tax is not None})
-    used_areas = sorted({area for area, _ in seeds.values() if area is not None})
+    used_taxes = sorted({tax for _, tax, *_ in seeds.values() if tax is not None})
+    used_areas = sorted({area for area, *_ in seeds.values() if area is not None})
     tax_remap = {old: new for new, old in enumerate(used_taxes)}
     area_remap = {old: new for new, old in enumerate(used_areas)}
     seed_rows = {
         name: [
             area_remap[area] if area is not None else None,
             tax_remap[tax] if tax is not None else None,
+            lat,
+            lng,
         ]
-        for name, (area, tax) in sorted(seeds.items())
+        for name, (area, tax, lat, lng) in sorted(seeds.items())
     }
     write_json_atomically(
         SEED_OUT,

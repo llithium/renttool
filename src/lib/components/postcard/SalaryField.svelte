@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { EXAMPLE_SALARY } from '$lib/salary';
   import type { SalaryField } from '$lib/salaryField.svelte';
 
   let {
@@ -26,7 +27,7 @@
         type="text"
         inputmode="numeric"
         autocomplete="off"
-        placeholder={variant === 'line' ? '58,000' : 'per year'}
+        placeholder={variant === 'line' ? EXAMPLE_SALARY.toLocaleString('en-US') : 'per year'}
         value={field.text}
         aria-invalid={field.error ? 'true' : undefined}
         aria-describedby={field.error ? `${id}-error` : undefined}

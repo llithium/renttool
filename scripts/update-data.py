@@ -65,6 +65,7 @@ def main() -> None:
     if rent_cities == acs_cities:
         print(f"City-facts coverage is aligned — {len(rent_cities)} cities", flush=True)
         refresh_profiles(rent_cities, acs, options.check)
+        refresh_spread(options.check)
         return
 
     missing = sorted(rent_cities - acs_cities)
@@ -89,6 +90,7 @@ def main() -> None:
     require_aligned_membership()
     print(f"City-facts coverage is aligned — {len(rent_cities)} cities", flush=True)
     refresh_profiles(rent_cities, acs, options.check)
+    refresh_spread(options.check)
 
 
 def refresh_profiles(rent_cities: set[str], acs: dict[str, object], check: bool) -> None:
@@ -106,6 +108,11 @@ def refresh_profiles(rent_cities: set[str], acs: dict[str, object], check: bool)
         raise ValueError("ACS snapshot has no numeric release year")
     print("Rent city membership changed — rebuilding place profiles …", flush=True)
     run("scripts/build-place-profiles.py", "--year", str(year))
+
+
+def refresh_spread(check: bool) -> None:
+    """The national share is counted from the rent files, so it follows any of them."""
+    run("scripts/build-rent-spread.py", *(["--check"] if check else []))
 
 
 if __name__ == "__main__":

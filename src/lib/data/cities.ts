@@ -41,8 +41,8 @@ interface SeedProfiles {
   };
   areas: [number, string][];
   localTaxes: LocalTax[];
-  /** City -> [price area index, local tax index]; null = none. */
-  cities: Record<string, [number | null, number | null]>;
+  /** City -> [price area index, local tax index, lat, lng]; null = none. */
+  cities: Record<string, [number | null, number | null, number, number]>;
 }
 
 const SEED_PROFILES = seedProfiles as unknown as SeedProfiles;
@@ -50,12 +50,14 @@ export const PRICE_DATA_META = SEED_PROFILES.meta.prices;
 export const CENSUS_RENT_LABEL = SEED_PROFILES.meta.census.rentLabel;
 
 function seedProfile(name: string) {
-  const [areaIndex, taxIndex] = SEED_PROFILES.cities[name] ?? [null, null];
+  const [areaIndex, taxIndex, lat, lng] = SEED_PROFILES.cities[name] ?? [null, null];
   const area = areaIndex == null ? null : SEED_PROFILES.areas[areaIndex];
   return {
     priceIndex: area?.[0] ?? null,
     priceArea: area?.[1] ?? null,
-    localTax: taxIndex == null ? null : SEED_PROFILES.localTaxes[taxIndex]
+    localTax: taxIndex == null ? null : SEED_PROFILES.localTaxes[taxIndex],
+    lat: COORDS[name]?.[0] ?? lat,
+    lng: COORDS[name]?.[1] ?? lng
   };
 }
 
@@ -74,7 +76,6 @@ function buildSeed(): Map<string, City> {
   for (const [name, rent] of Object.entries(RENT_DATA.cities)) {
     const citySnapshot = ACS_DATA.cities[name] ?? null;
     const st = stateOf(name);
-    const coord = COORDS[name];
     const profile = seedProfile(name);
     map.set(name, {
       name,
@@ -88,8 +89,6 @@ function buildSeed(): Map<string, City> {
       populationSource: citySnapshot ? 'acs' : 'apartment-list',
       citySnapshot,
       ...profile,
-      lat: coord?.[0],
-      lng: coord?.[1],
       source: 'apartment-list',
       rentMetric: 'estimated-median',
       rentArea: name,

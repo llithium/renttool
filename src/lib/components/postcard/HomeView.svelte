@@ -6,12 +6,10 @@
   import type { City, CitySuggestion } from '$lib/types';
   import { SEED_CITIES } from '$lib/data/cities';
   import { STATE_NAME } from '$lib/data/states';
-  import { findCityImage } from '$lib/data/city-images';
   import { computeBudget } from '$lib/budget';
   import { haversineMiles } from '$lib/geo';
   import { money } from '$lib/format';
-  import { housingRent, rentCeiling } from '$lib/planning';
-  import { housingWords, readRent } from '$lib/postcard';
+  import { rentCeiling } from '$lib/planning';
   import {
     discoverCities,
     normalizeDiscoveryFilters,
@@ -19,35 +17,29 @@
     type PopulationFilter
   } from '$lib/cityDiscovery';
   import TopBar from './TopBar.svelte';
-  import CityFront from './CityFront.svelte';
-  import PlaceSearch from './PlaceSearch.svelte';
-  import SalaryField from './SalaryField.svelte';
-  import HousingToggle from './HousingToggle.svelte';
+  import HomeStage from './HomeStage.svelte';
   import Stamp from './Stamp.svelte';
   import MiniPostcard from './MiniPostcard.svelte';
   import SiteFooter from './SiteFooter.svelte';
-  import { jobTitle, writeJobSearch, type SavedJob } from '$lib/jobs';
+  import { savedPhoto, savedPlaces } from '$lib/homeSaved';
 
-  function jobHref(job: SavedJob): string {
-    const search = new URLSearchParams();
-    writeJobSearch(search, job);
-    return `/commute?${search}`;
-  }
-
-  function pickedFor(job: SavedJob): number {
-    return presentation.comparisonEntries.filter((entry) => entry.jobId === job.id).length;
-  }
-
-  let { presentation, salary }: { presentation: RentPlanPresentation; salary: SalaryFieldState } =
-    $props();
+  let {
+    presentation,
+    salary,
+    ready
+  }: {
+    presentation: RentPlanPresentation;
+    salary: SalaryFieldState;
+    /** The saved plan has been read. */
+    ready: boolean;
+  } = $props();
 
   const PAGE = 6;
   const STORAGE_KEY = 'rentToolDiscovery.v2';
-  let search: PlaceSearch;
   let limit = $state(PAGE);
   let stateFilter = $state('');
   let size = $state<PopulationFilter>('any');
-  let sort = $state<DiscoverySort>('distance');
+  let sort = $state<DiscoverySort>('population');
   let loaded = $state(false);
   let message = $state('');
   let openError = $state('');
@@ -56,24 +48,13 @@
     (STATE_NAME[a] ?? a).localeCompare(STATE_NAME[b] ?? b)
   );
 
-  // A different large, photographed city leads the home card each day.
-  const featuredPool = SEED_CITIES.filter(
-    (city) =>
-      city.r1 != null &&
-      city.lat != null &&
-      findCityImage(city.city, city.state) &&
-      (city.citySnapshot?.population ?? city.pop ?? 0) >= 250_000
-  );
-  const day = Math.floor(Date.now() / 86_400_000);
-  const featured: City = featuredPool[day % featuredPool.length] ?? SEED_CITIES[0];
-
   onMount(() => {
     try {
       const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? 'null');
       const filters = normalizeDiscoveryFilters(saved);
       stateFilter = filters.state;
       size = filters.population;
-      sort = saved?.sort ? filters.sort : 'distance';
+      sort = saved?.sort ? filters.sort : 'population';
     } catch {
       /* Defaults are fine without storage. */
     }
@@ -90,7 +71,6 @@
   });
 
   let housing = $derived(presentation.options.housing);
-  let words = $derived(housingWords(housing));
   let grossCeiling = $derived(
     presentation.salary == null ? null : computeBudget(presentation.salary).maxRent
   );
@@ -99,31 +79,30 @@
       ? null
       : rentCeiling(computeBudget(presentation.salary, city), presentation.options)
   );
-  let tally = $derived.by(() => {
-    const counts = { within: 0, near: 0, above: 0 };
-    if (presentation.salary == null) return null;
-    for (const city of SEED_CITIES) {
-      const fit = readRent(housingRent(city, housing), ceilingFor(city)).fit;
-      if (fit !== 'unknown') counts[fit] += 1;
-    }
-    return counts;
-  });
-  let tallyTotal = $derived(tally ? tally.within + tally.near + tally.above : 0);
+  // "Nearest" only means something once a city has been opened.
+  let near = $derived(presentation.activeCity?.lat != null ? presentation.activeCity : null);
+  let order = $derived<DiscoverySort>(sort === 'distance' && !near ? 'population' : sort);
+  // The small photos on the saved map have no room for a credit, so it goes in the footer.
+  let photos = $derived([
+    ...new Map(
+      savedPlaces(presentation.jobs, presentation.comparisonEntries, presentation.options)
+        .map(savedPhoto)
+        .flatMap((photo) => (photo ? [[photo.id, photo] as const] : []))
+    ).values()
+  ]);
   let gallery = $derived(
     discoverCities({
       maxRent: null,
       housing,
       state: stateFilter,
       population: size,
-      sort,
-      reference: featured,
+      sort: order,
+      reference: near,
       salary: presentation.salary,
       options: presentation.options
     })
   );
   let shown = $derived(gallery.slice(0, limit));
-  let featuredRent = $derived(housingRent(featured, housing));
-
   function hrefFor(city: City) {
     const params = new URLSearchParams(presentation.buildHref('/city').split('?')[1]);
     params.set('city', city.name);
@@ -172,188 +151,43 @@
   }
 </script>
 
-<div class="pc-wrap">
-  <TopBar homeHref="/">
-    {#snippet end()}
-      {#if presentation.activeCity}
-        <a class="pc-btn pc-btn-quiet" href={presentation.buildHref('/city')}
-          >Back to {presentation.activeCity.city}</a
-        >
-      {/if}
-      <a class="pc-btn" href={presentation.buildHref('/compare')}
-        >Compare cities{#if presentation.comparisonNames.length}<span class="pc-home-count"
-            >{presentation.comparisonNames.length}</span
-          >{/if}</a
-      >
-    {/snippet}
-  </TopBar>
-
-  <article class="pc-card pc-home" aria-label="Start a rent plan">
-    <div class="pc-home-front">
-      <CityFront
-        place={featured}
-        variant="feature"
-        heading="h2"
-        detail={`${STATE_NAME[featured.state] ?? featured.state}${featuredRent != null ? ` · ${words.short} ${money(featuredRent)} a month` : ''}`}
-      >
-        {#snippet badge()}<span class="pc-home-badge">Featured city</span>{/snippet}
-        {#snippet action()}<a
-            class="pc-home-explore"
-            href={hrefFor(featured)}
-            onclick={open(featured)}>Explore {featured.city}</a
-          >{/snippet}
-      </CityFront>
-    </div>
-
-    <form
-      class="pc-home-back"
-      onsubmit={(event) => {
-        event.preventDefault();
-        search.submit();
-      }}
-    >
-      <div class="pc-home-form">
-        <h1 class="pc-home-title pc-display">Find your city.<br />Know your rent.</h1>
-        <p class="pc-home-lede">
-          Put in an offer and a place. You'll see the rent there, what you'd keep each month, and
-          the towns around it.
-        </p>
-        <SalaryField field={salary} variant="line" label="Salary offer, per year" />
-        <PlaceSearch
-          bind:this={search}
-          variant="line"
-          onselect={choose}
-          pendingName={presentation.pendingName}
-          {housing}
-          enterTakesFirst
-          placeholder="Any US city or town"
-        />
-        <div class="pc-home-row">
-          <HousingToggle
-            value={housing}
-            onchange={(value) =>
-              presentation.setOptions({ ...presentation.options, housing: value })}
-          />
-        </div>
-        <p class="pc-home-alt">
-          Know where the job is?
-          <a
-            href={presentation.salary != null
-              ? `/commute?salary=${presentation.salary}`
-              : '/commute'}>Search by commute instead</a
+<HomeStage {presentation} {salary} {ready} onopen={choose}>
+  {#snippet top()}
+    <TopBar homeHref="/">
+      {#snippet end()}
+        {#if presentation.activeCity}
+          <a class="pc-btn pc-btn-quiet" href={presentation.buildHref('/city')}
+            >Back to {presentation.activeCity.city}</a
           >
-        </p>
-        <p class={openError ? 'pc-home-error' : 'sr-only'} role="status">{openError}</p>
-      </div>
-
-      <i class="pc-home-rule" aria-hidden="true"></i>
-
-      <div class="pc-home-stamp">
-        <div class="pc-home-ceiling">
-          {#if grossCeiling != null}
-            <Stamp
-              size={196}
-              ceiling={grossCeiling}
-              description={`Rent ceiling ${money(grossCeiling)} a month`}
-            />
-            <p class="pc-home-ceiling-title pc-display">Your rent ceiling</p>
-            <p class="pc-home-note">
-              30% of {money(presentation.salary)} before taxes. Add your costs on the city page to tighten
-              it.
-            </p>
-          {:else}
-            <Stamp size={196} label="30%" description="Rent ceiling, waiting for a salary" />
-            <p class="pc-home-ceiling-title pc-display">Your rent ceiling</p>
-            <p class="pc-home-note">
-              30% of your salary before taxes. Type an offer to see it in dollars.
-            </p>
-          {/if}
-        </div>
-        {#if tally}
-          <div class="pc-home-tally" data-testid="ceiling-tally">
-            <p class="pc-home-note">{tallyTotal} cities at this ceiling</p>
-            <div class="pc-home-bar" aria-hidden="true">
-              <i data-fit="within" style:width={`${(tally.within / tallyTotal) * 100}%`}></i>
-              <i data-fit="near" style:width={`${(tally.near / tallyTotal) * 100}%`}></i>
-              <i data-fit="above" style:width={`${(tally.above / tallyTotal) * 100}%`}></i>
-            </div>
-            <dl>
-              <div>
-                <dt>Fit</dt>
-                <dd class="pc-display">{tally.within}</dd>
-              </div>
-              <div>
-                <dt>Tight</dt>
-                <dd class="pc-display">{tally.near}</dd>
-              </div>
-              <div>
-                <dt>Over</dt>
-                <dd class="pc-display">{tally.above}</dd>
-              </div>
-            </dl>
-          </div>
         {/if}
-      </div>
-    </form>
-  </article>
+        <a class="pc-btn" href={presentation.buildHref('/compare')}
+          >Compare cities{#if presentation.comparisonNames.length}<span class="pc-home-count"
+              >{presentation.comparisonNames.length}</span
+            >{/if}</a
+        >
+      {/snippet}
+    </TopBar>
+    <p class={openError ? 'pc-home-error' : 'sr-only'} role="status">{openError}</p>
+  {/snippet}
+</HomeStage>
 
-  {#if presentation.jobs.length}
-    <section class="pc-section" aria-labelledby="jobs-heading" data-testid="home-jobs">
-      <div class="pc-home-head">
-        <div>
-          <h2 id="jobs-heading" class="pc-h2">Your jobs</h2>
-          <p class="pc-lede">
-            Jobs you saved from the commute search. Open one to pick more towns around it.
-          </p>
-        </div>
-        <a class="pc-btn" href={presentation.buildHref('/compare')}>Compare them</a>
-      </div>
-      <ul class="pc-home-jobs">
-        {#each presentation.jobs as job (job.id)}
-          {@const picked = pickedFor(job)}
-          <li>
-            <a href={jobHref(job)}>
-              <span class="pc-home-job-pin" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="22" height="22"
-                  ><path
-                    d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z"
-                    fill="#fff"
-                    stroke="currentColor"
-                    stroke-width="2"
-                  /><rect x="9" y="7" width="6" height="5" rx="1" fill="currentColor" /></svg
-                >
-              </span>
-              <span>
-                <strong class="pc-display">{jobTitle(job)}</strong>
-                <span class="pc-home-job-meta"
-                  >{money(job.salary)} · {job.maximum} min drive · {picked
-                    ? `${picked} ${picked === 1 ? 'town' : 'towns'} picked`
-                    : 'no towns picked yet'}</span
-                >
-              </span>
-            </a>
-          </li>
-        {/each}
-      </ul>
-    </section>
-  {/if}
-
+<div class="pc-wrap">
   <section class="pc-section" aria-labelledby="gallery-heading">
     <div class="pc-home-head">
       <div>
         <h2 id="gallery-heading" class="pc-h2">
           {#if presentation.salary != null}
-            {gallery.length} cities within {money(grossCeiling)}
+            Cities within {money(grossCeiling)}
           {:else}
             Cities to start with
           {/if}
         </h2>
         <p class="pc-lede">
-          {sort === 'distance'
-            ? `Nearest ${featured.city} first. Distance is straight-line.`
-            : sort === 'population'
+          {order === 'distance'
+            ? `Nearest ${near?.city} first. Distance is straight-line.`
+            : order === 'population'
               ? 'Largest first.'
-              : sort === 'rent'
+              : order === 'rent'
                 ? 'Lowest rent first.'
                 : 'Most left after rent first.'}
           {presentation.salary == null ? 'Add a salary to keep only what fits.' : ''}
@@ -376,10 +210,15 @@
           ></label
         >
         <label class="pc-home-select"
-          ><span>Sort</span><select bind:value={sort} onchange={() => (limit = PAGE)}
-            ><option value="distance">Nearest {featured.city}</option><option value="population"
-              >Largest</option
-            ><option value="rent">Lowest rent</option><option value="spending"
+          ><span>Sort</span><select
+            value={order}
+            onchange={(event) => {
+              sort = event.currentTarget.value as DiscoverySort;
+              limit = PAGE;
+            }}
+            ><option value="population">Largest</option>{#if near}<option value="distance"
+                >Nearest {near.city}</option
+              >{/if}<option value="rent">Lowest rent</option><option value="spending"
               >Most left after rent</option
             ></select
           ></label
@@ -394,11 +233,8 @@
             {city}
             ceiling={ceilingFor(city)}
             {housing}
-            miles={sort === 'distance' &&
-            city.lat != null &&
-            featured.lat != null &&
-            featured.lng != null
-              ? haversineMiles(featured.lat, featured.lng, city.lat, city.lng!)
+            miles={order === 'distance' && near?.lng != null && city.lat != null && city.lng != null
+              ? haversineMiles(near.lat!, near.lng, city.lat, city.lng)
               : null}
             href={hrefFor(city)}
             onopen={open(city)}
@@ -455,22 +291,19 @@
     </div>
   </section>
 
-  <SiteFooter />
+  <SiteFooter>
+    {#if photos.length}
+      Photos on your saved places:
+      {#each photos as photo, index (photo.id)}{index ? ', ' : ''}<a
+          href={photo.source === 'unsplash' ? photo.sourceUrl : photo.photoUrl}
+          target="_blank"
+          rel="noopener">{photo.photographerName}</a
+        >{photo.source === 'unsplash' ? ' (Unsplash)' : ` (${photo.licenseName})`}{/each}.
+    {/if}
+  </SiteFooter>
 </div>
 
 <style>
-  .pc-home-alt {
-    margin: 1rem 0 0;
-    color: var(--muted);
-    font-size: 0.9375rem;
-  }
-  .pc-home-alt a {
-    color: var(--navy);
-    font-weight: 600;
-    text-decoration-color: var(--pink);
-    text-decoration-thickness: 2px;
-    text-underline-offset: 4px;
-  }
   .pc-home-error {
     margin: 0.75rem 0 0;
     color: var(--red);
@@ -486,128 +319,11 @@
     background: var(--pink);
     font-size: 0.75rem;
   }
-  .pc-home {
-    display: grid;
-    grid-template-columns: minmax(0, 44fr) minmax(0, 56fr);
-    margin-top: 0.75rem;
-    overflow: hidden;
-  }
-  .pc-home-front {
-    min-width: 0;
-  }
-  .pc-home-badge {
-    display: inline-block;
-    padding: 0.5rem 0.875rem;
-    border-radius: 999px;
-    background: #fff;
-    color: var(--navy);
-    font-size: 0.875rem;
-    font-weight: 600;
-  }
-  .pc-home-explore {
-    color: #fff;
-    font-weight: 600;
-  }
-  .pc-home-explore:focus-visible {
-    outline-color: var(--pink);
-  }
-  .pc-home-back {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 1px 15.625rem;
-    gap: 1.75rem;
-    padding: 2rem;
-  }
-  .pc-home-form {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-    gap: 0.75rem;
-  }
-  .pc-home-title {
-    margin: 0;
-    font-size: 3.625rem;
-    font-weight: 800;
-    line-height: 0.92;
-  }
-  .pc-home-lede {
-    max-width: 44ch;
-    margin: 0.25rem 0 0.5rem;
-    color: var(--muted);
-    font-size: 1.0625rem;
-    line-height: 1.5;
-  }
-  .pc-home-row {
-    margin-top: 0.75rem;
-  }
-  .pc-home-rule {
-    background: var(--navy);
-    opacity: 0.25;
-  }
-  .pc-home-stamp {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1.5rem;
-    text-align: center;
-  }
-  .pc-home-ceiling {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-  }
-  .pc-home-ceiling-title {
-    margin: 1rem 0 0;
-    font-size: 1.375rem;
-    font-weight: 700;
-  }
   .pc-home-note {
     margin: 0.375rem 0 0;
     color: var(--muted);
     font-size: 0.875rem;
     line-height: 1.45;
-  }
-  .pc-home-tally {
-    width: 100%;
-    padding-top: 1rem;
-    border-top: 1.5px solid var(--navy);
-  }
-  .pc-home-tally > .pc-home-note {
-    margin: 0 0 0.5rem;
-    font-size: 0.8125rem;
-  }
-  .pc-home-bar {
-    display: flex;
-    height: 14px;
-    overflow: hidden;
-    border: 1.5px solid var(--navy);
-    border-radius: 7px;
-  }
-  .pc-home-bar i[data-fit='within'] {
-    background: var(--pink);
-  }
-  .pc-home-bar i[data-fit='near'] {
-    background: #fff;
-  }
-  .pc-home-bar i[data-fit='above'] {
-    background: var(--slate);
-  }
-  .pc-home-bar i + i {
-    border-left: 1.5px solid var(--navy);
-  }
-  .pc-home-tally dl {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.375rem;
-    margin: 0.625rem 0 0;
-    color: var(--muted);
-    font-size: 0.75rem;
-  }
-  .pc-home-tally dd {
-    margin: 0;
-    color: var(--navy);
-    font-size: 1.25rem;
-    font-weight: 800;
   }
   .pc-home-head {
     display: flex;
@@ -652,52 +368,6 @@
     color: var(--muted);
     font-size: 0.875rem;
   }
-  .pc-home-jobs {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
-    gap: 1rem;
-    margin: 1.25rem 0 0;
-    padding: 0;
-    list-style: none;
-  }
-  .pc-home-jobs a {
-    display: flex;
-    min-height: 4.5rem;
-    align-items: center;
-    gap: 0.875rem;
-    padding: 0.875rem 1.125rem 0.875rem 0.875rem;
-    border-radius: 8px;
-    background: var(--card);
-    box-shadow: 0 2px 0 #cbd3d9;
-    color: var(--navy);
-    text-decoration: none;
-  }
-  .pc-home-jobs a:hover {
-    box-shadow:
-      0 2px 0 #cbd3d9,
-      0 0 0 2px var(--navy);
-  }
-  .pc-home-job-pin {
-    display: inline-flex;
-    width: 3rem;
-    height: 3rem;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    border-radius: 6px;
-    background: var(--navy);
-    color: var(--navy);
-  }
-  .pc-home-jobs strong {
-    display: block;
-    font-size: 1.25rem;
-    font-weight: 800;
-    line-height: 1.1;
-  }
-  .pc-home-job-meta {
-    color: var(--muted);
-    font-size: 0.8125rem;
-  }
   .pc-home-gallery {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -730,15 +400,6 @@
     font-weight: 700;
   }
   @media (max-width: 1080px) {
-    .pc-home {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .pc-home-back {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .pc-home-rule {
-      display: none;
-    }
     .pc-home-gallery {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -752,12 +413,6 @@
     }
   }
   @media (max-width: 600px) {
-    .pc-home-back {
-      padding: 1.25rem 1rem;
-    }
-    .pc-home-title {
-      font-size: 2.75rem;
-    }
     .pc-home-key > div {
       padding: 1rem;
     }

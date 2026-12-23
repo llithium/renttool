@@ -1,5 +1,5 @@
 /** Approximate city-center coordinates [lat, lng] for seed cities, keyed by "City, ST".
- * Used to place map markers without a geocode round-trip. Off-list cities get coords
+ * These win over the positions in seed-profiles.json. Off-list cities get coords
  * from the autocomplete pick or /api/geocode instead. */
 export const COORDS: Record<string, [number, number]> = {
   'Tampa, FL': [27.9506, -82.4572],
