@@ -6,7 +6,9 @@ when a city has no photo), and on the back the rent there, your rent ceiling as 
 what you'd keep each month, and a map of nearby towns coloured by whether rent fits. Below
 the card: where the money goes, nearby towns against your ceiling, a short Wikipedia lead,
 city facts, and pre-filtered searches on Zillow, Apartments.com, Zumper, and HotPads.
-The home page at `/` always starts fresh, even with a saved plan, and keeps a link back to your last city. Each city
+The home page at `/` is a 3D map where each city stands as tall as its rent, under a glass
+ceiling set by your salary. Once you save jobs or cities it shows those first instead, each on
+its own plate, with a link to the whole country. It keeps a link back to your last city. Each city
 opens at `/city`, and older `/?city=` links redirect there. The `/compare` view compares up to five cities with an
 independent salary and optional entered take-home pay for each comparison entry.
 The plan shows the salary saved in Compare and offers an explicit update when it differs.

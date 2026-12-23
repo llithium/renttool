@@ -82,20 +82,25 @@ test('server-renders a loading card, not the home page, before a saved city hydr
   expect(html).not.toContain('Know your rent.</h1>');
 });
 
-test('addresses the postcard on the home page and opens the city', async ({ page }) => {
+test('flies to a city on the home map and opens its page', async ({ page }) => {
   await page.goto('/');
   await hydrated(page);
   await expect(page.getByRole('heading', { name: /Find your city/ })).toBeVisible();
   await page.getByLabel('Salary offer, per year').fill('58000');
-  await expect(page.getByRole('img', { name: 'Rent ceiling $1,450 a month' })).toBeVisible();
-  await expect(page.getByTestId('ceiling-tally')).toContainText('cities at this ceiling');
+  const ceiling = page.getByRole('slider', { name: 'Rent ceiling' });
+  await expect(ceiling).toHaveAttribute('aria-valuetext', '$1,450 a month on $58,000 a year');
+  await expect(page.getByTestId('ceiling-tally')).toContainText('cities under your ceiling');
   await expect(page.getByRole('heading', { name: /cities within \$1,450/ })).toBeVisible();
 
   const city = page.getByRole('combobox', { name: 'City', exact: true });
   await city.fill('Salt Lake');
   await expect(page.getByRole('option', { name: SLC, exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'See the city' })).toHaveCount(0);
   await city.press('Enter');
+
+  const card = page.getByRole('group', { name: SLC });
+  await expect(card).toContainText(`${dollars(RENTS[SLC].r1)}`);
+  await expect(card).toContainText(`Fits, ${dollars(1450 - RENTS[SLC].r1)} to spare`);
+  await card.getByRole('link', { name: 'Open Salt Lake City' }).click();
 
   await expect(page.getByRole('heading', { level: 1, name: 'Salt Lake City' })).toBeVisible();
   const rent = RENTS[SLC].r1;
@@ -386,6 +391,7 @@ test('restores the city and salary after a reload', async ({ page }) => {
   await page.getByLabel('Salary offer, per year').fill('64000');
   await page.getByRole('combobox', { name: 'City', exact: true }).fill('Boise');
   await page.getByRole('option', { name: 'Boise, ID', exact: true }).dispatchEvent('mousedown');
+  await page.getByRole('link', { name: 'Open Boise' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Boise' })).toBeVisible();
   await page.reload();
   await hydrated(page);
