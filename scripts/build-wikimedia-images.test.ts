@@ -180,6 +180,30 @@ describe('Wikimedia city images', () => {
     }
   });
 
+  it('accepts CC0 files that link to the license deed and are marked copyrighted', () => {
+    const image = normalizeCommonsPhoto(
+      {
+        ...file,
+        imageinfo: [
+          {
+            ...file.imageinfo[0],
+            extmetadata: {
+              Artist: { value: 'City photographer' },
+              LicenseShortName: { value: 'CC0' },
+              LicenseUrl: { value: 'http://creativecommons.org/publicdomain/zero/1.0/deed.en' },
+              Copyrighted: { value: 'True' }
+            }
+          }
+        ]
+      },
+      'Austin, TX'
+    );
+    expect(image).toMatchObject({
+      licenseName: 'CC0',
+      licenseUrl: 'https://creativecommons.org/publicdomain/zero/1.0/'
+    });
+  });
+
   it('checkpoints accepted photos and preserves them when a later request fails', async () => {
     let calls = 0;
     const { deps, writes } = dependencies(async () => {

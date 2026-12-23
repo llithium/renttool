@@ -160,7 +160,12 @@ export function normalizeCommonsPhoto(page: WikiPage, name: string): CityImage |
     return null;
   const photographerName = value('Attribution') || value('Artist');
   const licenseName = value('LicenseShortName');
-  const rawLicense = safeUrl(metadata.LicenseUrl?.value, ['creativecommons.org']);
+  // CC0 files link to the human-readable deed ("/deed.en") rather than the license itself.
+  const rawLicense =
+    safeUrl(metadata.LicenseUrl?.value, ['creativecommons.org'])?.replace(
+      /\/deed\.[a-z-]+$/i,
+      '/'
+    ) ?? null;
   const licenseUrl =
     rawLicense &&
     /^\/(licenses\/(by|by-sa)\/[\d.]+|publicdomain\/(zero|mark)\/1\.0)\/?$/.test(
