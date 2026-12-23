@@ -63,7 +63,15 @@
       Every town you picked for a job. Higher leaves more each month after rent; further right is a
       longer drive to that town's job.
     </p>
-    <div class="pc-panel pc-jdc" data-testid="drive-chart">
+    <!-- Scrollable on phones, so keyboard users need to reach it. -->
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+    <div
+      class="pc-panel pc-jdc"
+      role="region"
+      aria-labelledby="drive-chart-heading"
+      tabindex="0"
+      data-testid="drive-chart"
+    >
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-labelledby="drive-chart-desc">
         <desc id="drive-chart-desc"
           >{points

@@ -2,23 +2,21 @@
   import { onMount, untrack } from 'svelte';
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
-  import {
-    analyzeComparison,
-    DECISION_CRITERIA,
-    type DecisionCriterion
-  } from '$lib/compare/decision';
+  import { analyzeComparison, type DecisionCriterion } from '$lib/compare/decision';
   import { analyzeSalaryEquivalence } from '$lib/compare/salaryEquivalence';
-  import { briefSentence, criterionLabel, shortName } from '$lib/compare/brief';
+  import { criterionLabel, shortName } from '$lib/compare/brief';
   import { cityHref } from '$lib/compare/links';
   import { createCompareSalaries } from '$lib/compare/salaries.svelte';
   import { rentPlanPresentation as plan } from '$lib/rentPlanPresentation.svelte';
   import { createUrlSync } from '$lib/urlSync.svelte';
   import { computeBudget } from '$lib/budget';
   import { money } from '$lib/format';
+  import { markScrolledBelow } from '$lib/overscroll';
   import type { CitySuggestion } from '$lib/types';
   import TopBar from '$lib/components/postcard/TopBar.svelte';
   import HousingToggle from '$lib/components/postcard/HousingToggle.svelte';
   import PlaceSearch from '$lib/components/postcard/PlaceSearch.svelte';
+  import CardTable from '$lib/components/postcard/CardTable.svelte';
   import RackCard from '$lib/components/postcard/RackCard.svelte';
   import MonthlyAmountInput from '$lib/components/ui/MonthlyAmountInput.svelte';
   import CostsSection from '$lib/components/postcard/CostsSection.svelte';
@@ -82,6 +80,39 @@
       return { job, index, area, towns, summary: summarizeJobArea(towns), members };
     })
   );
+  // The same cities as loose cards, to rank and set side by side.
+  let tableCards = $derived(
+    paired.map(({ view, input }) => {
+      const group = jobViews.find(({ job }) => job.id === input.jobId);
+      const town = group?.members.find((member) => member.input === input)?.town;
+      return {
+        view,
+        input,
+        job: group ? { id: group.job.id, title: jobTitle(group.job) } : null,
+        driveMinutes: town?.minutes ?? null
+      };
+    })
+  );
+  let tableJobs = $derived(
+    plan.jobs.map((job) => ({
+      id: job.id,
+      title: jobTitle(job),
+      address: job.label.split(',')[0].trim(),
+      salary: job.salary,
+      searchHref: jobSearchHref(job)
+    }))
+  );
+  const counted = (total: number, one: string, many: string) =>
+    `${NUMBER_WORDS[total] ?? total} ${total === 1 ? one : many}`;
+  let title = $derived.by(() => {
+    if (plan.jobs.length) {
+      const jobs = counted(plan.jobs.length, 'job', 'jobs');
+      return loose.length
+        ? `${jobs}, ${counted(loose.length, 'city', 'cities').toLowerCase()}`
+        : `${jobs}, and where you'd live`;
+    }
+    return count >= 2 ? `${NUMBER_WORDS[count]} offers, side by side` : 'Compare offers';
+  });
   let loose = $derived(
     paired.filter((pair) => !pair.input.jobId || !plan.jobById(pair.input.jobId))
   );
@@ -214,7 +245,9 @@
     );
     salaries.sync(plan.comparisonEntries);
     hydrated = true;
+    const unmark = markScrolledBelow();
     return () => {
+      unmark();
       teardown();
       stopAreas();
     };
@@ -230,32 +263,59 @@
 </svelte:head>
 
 <main id="main-content" tabindex="-1" data-hydrated={hydrated ? 'true' : 'false'}>
-  <div class="pc-wrap">
-    <TopBar>
-      {#if plan.activeCity}
-        <a class="pc-btn" href={plan.buildHref('/city')}>Back to {plan.activeCity.city}</a>
-      {/if}
-      {#snippet end()}
-        <HousingToggle
-          value={housing}
-          onchange={(value) => plan.setOptions({ ...plan.options, housing: value })}
+  <CardTable
+    {title}
+    cards={tableCards}
+    jobs={tableJobs}
+    {analysis}
+    bind:criterion
+    {housing}
+    options={plan.options}
+    {hrefFor}
+    onsalary={(id, salary) => plan.updateJob(id, { salary })}
+  >
+    {#snippet bar()}
+      <TopBar>
+        {#if plan.activeCity}
+          <a class="pc-btn" href={plan.buildHref('/city')}>Back to {plan.activeCity.city}</a>
+        {/if}
+        {#snippet end()}
+          <HousingToggle
+            value={housing}
+            onchange={(value) => plan.setOptions({ ...plan.options, housing: value })}
+          />
+        {/snippet}
+      </TopBar>
+    {/snippet}
+    {#snippet add()}
+      {#if plan.comparisonFull}
+        <p class="pc-cmp-msg">
+          That's {NUMBER_WORDS[plan.comparisonLimit].toLowerCase()} cities, the most a comparison holds.
+        </p>
+      {:else}
+        <PlaceSearch
+          variant="add"
+          id="compare-city-input"
+          label={count ? 'Add a city' : 'Add your first city'}
+          placeholder="Any US city"
+          {housing}
+          onselect={(suggestion) => void addCity(suggestion)}
         />
-      {/snippet}
-    </TopBar>
+      {/if}
+      <p class={message ? 'pc-cmp-msg' : 'sr-only'} aria-live="polite">{message}</p>
+      {#if hydrated && !count && !plan.jobs.length}
+        <p class="pc-cmp-msg">
+          Nothing to compare yet. Add a city here, or open one and press Add to compare.
+        </p>
+      {/if}
+    {/snippet}
+  </CardTable>
 
-    <section class="pc-cmp-hero" aria-labelledby="compare-heading">
-      <h1 id="compare-heading" class="pc-cmp-title pc-display">
-        {plan.jobs.length
-          ? `${NUMBER_WORDS[plan.jobs.length]} ${plan.jobs.length === 1 ? 'job' : 'jobs'}, and where you'd live`
-          : count >= 2
-            ? `${NUMBER_WORDS[count]} offers, side by side`
-            : 'Compare offers'}
-      </h1>
-      <p class="pc-lede">
+  <div class="pc-wrap">
+    {#if count || plan.jobs.length}
+      <p class="pc-lede pc-cmp-lede">
         {#if plan.jobs.length}
-          Each saved job leads its own rack, with the towns you picked from its commute search after
-          it. Those towns share the job's salary and show the drive on the front; other cities keep
-          their own salary.
+          Towns picked for a job share its salary; other cities keep their own.
         {:else}
           Each city keeps its own salary.
         {/if} The stamp shows how much of that salary's rent ceiling a typical
@@ -266,21 +326,7 @@
             : 'shared two-bedroom'}
         uses.
       </p>
-      {#if count >= 2}
-        <div class="pc-cmp-brief" role="group" aria-label="Decision brief" id="decision-heading">
-          <label
-            ><span>Rank by</span><select bind:value={criterion}
-              >{#each DECISION_CRITERIA as option (option.key)}<option value={option.key}
-                  >{criterionLabel(option.key, housing)}</option
-                >{/each}</select
-            ></label
-          >
-          <p class="pc-display" data-testid="decision-brief" aria-live="polite">
-            {briefSentence(analysis, criterion)}
-          </p>
-        </div>
-      {/if}
-    </section>
+    {/if}
 
     {#snippet rackCard(
       view: ViewEntry,
@@ -359,29 +405,7 @@
           {@render rackCard(pair.view, pair.input, null, null)}
         {/each}
       </section>
-    {:else if hydrated}
-      <p class="pc-lede">
-        Nothing to compare yet. Add a city below, or open one and press Add to compare.
-      </p>
     {/if}
-
-    <div class="pc-cmp-add">
-      {#if plan.comparisonFull}
-        <p class="pc-lede">
-          That's {NUMBER_WORDS[plan.comparisonLimit].toLowerCase()} cities, the most a comparison holds.
-        </p>
-      {:else}
-        <PlaceSearch
-          variant="add"
-          id="compare-city-input"
-          label={count ? 'Add a city' : 'Add your first city'}
-          placeholder="City or city, state"
-          {housing}
-          onselect={(suggestion) => void addCity(suggestion)}
-        />
-      {/if}
-      <p class={message ? 'pc-cmp-msg' : 'sr-only'} aria-live="polite">{message}</p>
-    </div>
 
     <CostsSection
       id="compare"
@@ -589,53 +613,11 @@
 <style>
   main {
     min-height: 100vh;
+    background: var(--canvas);
     outline: none;
   }
-  .pc-cmp-hero {
-    padding-top: 1.5rem;
-  }
-  .pc-cmp-title {
-    margin: 0;
-    font-size: 4.75rem;
-    font-weight: 800;
-    line-height: 0.92;
-  }
-  .pc-cmp-brief {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 1rem 1.75rem;
-    margin-top: 1.75rem;
-    padding: 1.375rem 1.75rem;
-    border-radius: 8px;
-    background: var(--navy);
-    color: #fff;
-  }
-  .pc-cmp-brief label {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    font-size: 0.9375rem;
-  }
-  .pc-cmp-brief select {
-    height: 2.75rem;
-    padding: 0 0.875rem;
-    border: 0;
-    border-radius: 999px;
-    background: var(--pink);
-    color: var(--navy);
-    font-weight: 600;
-  }
-  .pc-cmp-brief select:focus-visible {
-    outline-color: #fff;
-  }
-  .pc-cmp-brief p {
-    min-width: 17.5rem;
-    flex: 1;
-    margin: 0;
-    font-size: 1.625rem;
-    font-weight: 700;
-    line-height: 1.2;
+  .pc-cmp-lede {
+    margin-top: 3rem;
   }
   .pc-cmp-rack {
     display: grid;
@@ -673,13 +655,9 @@
   .pc-cmp-pick:hover {
     border-color: var(--navy);
   }
-  .pc-cmp-add {
-    margin-top: 1rem;
-  }
   .pc-cmp-msg {
-    margin: 0.75rem 0 0;
-    color: var(--muted);
-    font-size: 0.875rem;
+    margin: 0.625rem 0 0;
+    font-size: 0.9375rem;
   }
   .pc-cmp-money,
   .pc-cmp-dots {
@@ -894,16 +872,6 @@
     }
   }
   @media (max-width: 600px) {
-    .pc-cmp-title {
-      font-size: 3rem;
-    }
-    .pc-cmp-brief {
-      padding: 1.125rem;
-    }
-    .pc-cmp-brief p {
-      min-width: 0;
-      font-size: 1.25rem;
-    }
     .pc-cmp-money,
     .pc-cmp-dots {
       padding: 1rem;

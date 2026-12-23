@@ -3,6 +3,7 @@
   import { page } from '$app/state';
   import { replaceState } from '$app/navigation';
   import { rentPlanPresentation as plan } from '$lib/rentPlanPresentation.svelte';
+  import { markScrolledBelow } from '$lib/overscroll';
   import { createSalaryField } from '$lib/salaryField.svelte';
   import HomeView from '$lib/components/postcard/HomeView.svelte';
 
@@ -32,14 +33,9 @@
     }
     salary.reseed(plan.salary);
     hydrated = true;
-    // The colour past the top of the page matches the map, and past the bottom the footer.
-    const root = document.documentElement;
-    const mark = () => root.toggleAttribute('data-below', scrollY > innerHeight / 2);
-    mark();
-    addEventListener('scroll', mark, { passive: true });
+    const unmark = markScrolledBelow();
     return () => {
-      removeEventListener('scroll', mark);
-      root.removeAttribute('data-below');
+      unmark();
       clearTimeout(salaryTimer);
       plan.flushPersistence();
     };
