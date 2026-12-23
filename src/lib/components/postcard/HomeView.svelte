@@ -21,7 +21,8 @@
   import Stamp from './Stamp.svelte';
   import MiniPostcard from './MiniPostcard.svelte';
   import SiteFooter from './SiteFooter.svelte';
-  import { savedPhoto, savedPlaces } from '$lib/homeSaved';
+  import { requestCityPhoto } from '$lib/cityPhoto.svelte';
+  import { savedPhoto, savedPhotoPlace, savedPlaces } from '$lib/homeSaved';
 
   let {
     presentation,
@@ -83,13 +84,20 @@
   let near = $derived(presentation.activeCity?.lat != null ? presentation.activeCity : null);
   let order = $derived<DiscoverySort>(sort === 'distance' && !near ? 'population' : sort);
   // The small photos on the saved map have no room for a credit, so it goes in the footer.
+  let savedHere = $derived(
+    savedPlaces(presentation.jobs, presentation.comparisonEntries, presentation.options)
+  );
   let photos = $derived([
     ...new Map(
-      savedPlaces(presentation.jobs, presentation.comparisonEntries, presentation.options)
-        .map(savedPhoto)
-        .flatMap((photo) => (photo ? [[photo.id, photo] as const] : []))
+      savedHere.map(savedPhoto).flatMap((photo) => (photo ? [[photo.id, photo] as const] : []))
     ).values()
   ]);
+  $effect(() => {
+    for (const saved of savedHere) {
+      const place = savedPhotoPlace(saved);
+      if (place) void requestCityPhoto(place);
+    }
+  });
   let gallery = $derived(
     discoverCities({
       maxRent: null,

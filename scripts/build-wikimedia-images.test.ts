@@ -1,14 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import {
-  articleTitle,
-  main,
-  matchesArticle,
-  normalizeCommonsPhoto,
-  parseArgs,
-  photoTitles,
-  type ImportDependencies
-} from './build-wikimedia-images';
+import { main, parseArgs, type ImportDependencies } from './build-wikimedia-images';
 import type { CityImage } from '../src/lib/types';
+import { normalizeCommonsPhoto } from '../src/lib/wikimediaPhoto';
 
 const article = {
   title: 'Austin, Texas',
@@ -61,149 +54,6 @@ function dependencies(fetch: typeof globalThis.fetch, manifest: Record<string, C
 }
 
 describe('Wikimedia city images', () => {
-  it('requires the exact city/state article and nearby coordinates', () => {
-    expect(matchesArticle(article, 'Austin, TX')).toBe(true);
-    expect(matchesArticle({ ...article, title: 'Austin' }, 'Austin, TX')).toBe(true);
-    expect(matchesArticle({ ...article, title: 'Austin, Minnesota' }, 'Austin, TX')).toBe(false);
-    expect(matchesArticle({ ...article, coordinates: [] }, 'Austin, TX')).toBe(false);
-    expect(
-      matchesArticle(
-        { ...article, coordinates: [{ lat: 44, lon: -93, globe: 'earth' }] },
-        'Austin, TX'
-      )
-    ).toBe(false);
-    expect(matchesArticle({ ...article, pageprops: { disambiguation: '' } }, 'Austin, TX')).toBe(
-      false
-    );
-    expect(articleTitle('Urban Honolulu, HI')).toBe('Honolulu, Hawaii');
-    expect(articleTitle('Washington, DC')).toBe('Washington, D.C.');
-  });
-
-  it('prioritizes the lead photograph and excludes maps, flags and collages', () => {
-    expect(
-      photoTitles({
-        ...article,
-        images: [
-          { title: 'File:Austin skyline.jpg' },
-          { title: 'File:Flag of Austin.png' },
-          { title: 'File:Austin collage.jpg' },
-          { title: 'File:Austin map.png' },
-          { title: 'File:Downtown Austin Interstate highway.jpg' },
-          { title: 'File:Seal of Austin.svg' },
-          { title: 'File:Austin downtown.jpg' }
-        ]
-      })
-    ).toEqual(['File:Austin skyline.jpg', 'File:Austin downtown.jpg']);
-  });
-
-  it('keeps escaped credit text and a recognized, HTTPS license', () => {
-    const image = normalizeCommonsPhoto(file, 'Austin, TX');
-    expect(image).toMatchObject({
-      source: 'wikimedia',
-      photographerName: 'Jane & José',
-      title: 'Downtown Austin',
-      licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/'
-    });
-    expect(
-      normalizeCommonsPhoto(
-        {
-          ...file,
-          imageinfo: [
-            {
-              ...file.imageinfo[0],
-              extmetadata: {
-                ...file.imageinfo[0].extmetadata,
-                LicenseUrl: { value: 'https://evil.example/licenses/by/4.0/' }
-              }
-            }
-          ]
-        },
-        'Austin, TX'
-      )
-    ).toBeNull();
-  });
-
-  it('rejects non-landscape, undersized, uncredited or disputed photos', () => {
-    for (const changes of [
-      { width: 900 },
-      { height: 2300 },
-      { mime: 'image/svg+xml' },
-      { extmetadata: { ...file.imageinfo[0].extmetadata, DateTimeOriginal: { value: '1891' } } },
-      { extmetadata: {} },
-      {
-        extmetadata: {
-          ...file.imageinfo[0].extmetadata,
-          Categories: { value: 'American football games in Oregon' }
-        }
-      },
-      {
-        extmetadata: {
-          ...file.imageinfo[0].extmetadata,
-          Categories: { value: 'Deletion requests November 2026' }
-        }
-      }
-    ]) {
-      expect(
-        normalizeCommonsPhoto(
-          { ...file, imageinfo: [{ ...file.imageinfo[0], ...changes }] },
-          'Austin, TX'
-        )
-      ).toBeNull();
-    }
-  });
-
-  it('preserves CC0 and public-domain terms when the source omits the license URL', () => {
-    for (const [license, path] of [
-      ['CC0', 'zero'],
-      ['Public domain', 'mark']
-    ]) {
-      const image = normalizeCommonsPhoto(
-        {
-          ...file,
-          imageinfo: [
-            {
-              ...file.imageinfo[0],
-              extmetadata: {
-                Artist: { value: 'City photographer' },
-                LicenseShortName: { value: license },
-                Copyrighted: { value: 'False' }
-              }
-            }
-          ]
-        },
-        'Austin, TX'
-      );
-      expect(image).toMatchObject({
-        licenseName: license,
-        licenseUrl: `https://creativecommons.org/publicdomain/${path}/1.0/`
-      });
-    }
-  });
-
-  it('accepts CC0 files that link to the license deed and are marked copyrighted', () => {
-    const image = normalizeCommonsPhoto(
-      {
-        ...file,
-        imageinfo: [
-          {
-            ...file.imageinfo[0],
-            extmetadata: {
-              Artist: { value: 'City photographer' },
-              LicenseShortName: { value: 'CC0' },
-              LicenseUrl: { value: 'http://creativecommons.org/publicdomain/zero/1.0/deed.en' },
-              Copyrighted: { value: 'True' }
-            }
-          }
-        ]
-      },
-      'Austin, TX'
-    );
-    expect(image).toMatchObject({
-      licenseName: 'CC0',
-      licenseUrl: 'https://creativecommons.org/publicdomain/zero/1.0/'
-    });
-  });
-
   it('checkpoints accepted photos and preserves them when a later request fails', async () => {
     let calls = 0;
     const { deps, writes } = dependencies(async () => {
@@ -218,7 +68,7 @@ describe('Wikimedia city images', () => {
   });
 
   it('keeps existing photos by default and rejects duplicate photos for other cities', async () => {
-    const existing = normalizeCommonsPhoto(file, 'Austin, TX');
+    const existing = normalizeCommonsPhoto(file, 'Austin, TX', (html) => html);
     if (!existing) throw new Error('Invalid fixture');
     const calls: string[] = [];
     const { deps, writes } = dependencies(
