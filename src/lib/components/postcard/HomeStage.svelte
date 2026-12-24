@@ -1053,6 +1053,7 @@
   .pc-stage-tools :global([data-variant='add'] .pc-search-field) {
     width: 16rem;
     height: 2.75rem;
+    padding: 0 1rem;
     border: 1.5px solid #8ea2bd;
     border-radius: 999px;
     font-size: 0.9375rem;
