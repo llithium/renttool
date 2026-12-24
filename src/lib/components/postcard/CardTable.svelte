@@ -348,8 +348,7 @@
   function released(event: PointerEvent) {
     if (!press || event.pointerId !== press.id) return;
     if (drag) {
-      // A job over its hand isn't a button, so no click follows.
-      justDragged = !(tab === 'job' && drag.key.startsWith('job:'));
+      justDragged = true;
       if (event.type === 'pointerup' && target) face(target, drag.key);
     }
     press = null;
@@ -357,10 +356,11 @@
     target = null;
   }
 
-  function clicked(key: string) {
-    // The click that ends a drag isn't a pick.
-    if (justDragged) justDragged = false;
-    else pick(key);
+  /** Whether a click only ends a drag. Browsers don't all send one, and a key press never is. */
+  function endsDrag(event: MouseEvent): boolean {
+    const ends = justDragged && event.detail > 0;
+    justDragged = false;
+    return ends;
   }
 </script>
 
@@ -449,7 +449,17 @@
             onpointerup={released}
             onpointercancel={released}
           >
-            <h2 class="pc-display">{job.title}</h2>
+            <h2 class="pc-display">
+              <!-- The link covers the card, under the salary buttons. -->
+              <a
+                href={job.searchHref}
+                draggable="false"
+                aria-label={`${job.title}: pick towns`}
+                onclick={(event) => {
+                  if (endsDrag(event)) event.preventDefault();
+                }}>{job.title}</a
+              >
+            </h2>
             <p>{job.address}</p>
             <div class="pc-table-step" role="group" aria-label={`Salary for ${job.title}`}>
               <button
@@ -482,7 +492,9 @@
             onpointermove={moved}
             onpointerup={released}
             onpointercancel={released}
-            onclick={() => clicked(key)}
+            onclick={(event) => {
+              if (!endsDrag(event)) pick(key);
+            }}
           >
             <span
               class="pc-table-card"
@@ -856,6 +868,7 @@
   }
 
   .pc-table-job {
+    position: relative;
     padding: 1rem 1.125rem 0.875rem;
     border-radius: 8px;
     background: var(--mist);
@@ -873,6 +886,30 @@
     font-weight: 800;
     line-height: 1.05;
     overflow-wrap: anywhere;
+  }
+  .pc-table-job a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .pc-table-job a::after {
+    position: absolute;
+    border-radius: 8px;
+    content: '';
+    inset: 0;
+  }
+  .pc-table-job a:focus-visible {
+    outline: none;
+  }
+  .pc-table-job a:focus-visible::after {
+    outline: 3px solid #fff;
+    outline-offset: 3px;
+  }
+  @media (hover: hover) {
+    .pc-table-job a:hover {
+      text-decoration: underline;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 3px;
+    }
   }
   .pc-table-job p {
     overflow: hidden;
@@ -893,6 +930,8 @@
     font-weight: 800;
   }
   .pc-table-step button {
+    position: relative;
+    z-index: 1;
     width: 2.75rem;
     height: 2.75rem;
     flex: none;
@@ -1016,6 +1055,11 @@
       touch-action: pan-y;
       user-select: none;
       -webkit-user-select: none;
+    }
+    .pc-table-job a {
+      cursor: inherit;
+      /* Holding a finger on the card drags it instead of previewing the link. */
+      -webkit-touch-callout: none;
     }
     li[data-dragging] .pc-table-job {
       cursor: grabbing;

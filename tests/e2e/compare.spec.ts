@@ -165,6 +165,38 @@ test('sets two jobs against each other, and asks for towns when one has none', a
   }
 });
 
+for (const width of [390, 1280])
+  test(`opens the town search from a job card at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openCompare(page);
+    const card = page.getByTestId('table-lead').first().locator('.pc-table-job');
+    const link = card.getByRole('link', { name: 'Salt Lake City job: pick towns' });
+
+    // The salary buttons stay on this page, and so does letting go of a dragged card.
+    await card.getByRole('button', { name: /^Raise/ }).click();
+    await expect(card).toContainText('$59,000');
+    if (width > 760) {
+      const box = (await card.boundingBox())!;
+      await page.mouse.move(box.x + 60, box.y + 24);
+      await page.mouse.down();
+      await page.mouse.move(box.x + 90, box.y + 84, { steps: 6 });
+      await page.mouse.up();
+      await settled(page);
+    }
+    await expect(page).toHaveURL(/\/compare\?/);
+
+    // Anywhere else on the card opens the job's own search, at its salary.
+    await settled(page);
+    const salary = (await card.getByText('$59,000').boundingBox())!;
+    await page.mouse.click(salary.x + salary.width / 2, salary.y + salary.height / 2);
+    await expect(page).toHaveURL(/\/commute\?.*salary=59000/);
+    await expect(page.getByText('222 S Main St').first()).toBeVisible();
+
+    await page.goBack();
+    await link.press('Enter');
+    await expect(page).toHaveURL(/\/commute\?/);
+  });
+
 test('ranks the cards by the figure you choose', async ({ page }) => {
   await openCompare(page);
   const cards = page.getByTestId('table-card');
