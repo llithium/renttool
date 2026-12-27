@@ -3,7 +3,7 @@
 A SvelteKit web app for gauging what a move would be like. Put in a salary offer and a city,
 and the city shows up as a two-sided postcard: a photo on the front (or drawn ridgeline art
 when no photo is found), and on the back the rent there, your rent ceiling as a stamp,
-what you'd keep each month, and a map of nearby towns coloured by whether rent fits. Below
+what you'd keep each month, and a map of nearby towns colored by whether rent fits. Below
 the card: where the money goes, nearby towns against your ceiling, a short Wikipedia lead,
 city facts, and pre-filtered searches on Zillow, Apartments.com, Zumper, and HotPads.
 The home page at `/` is a 3D map where each city stands as tall as its rent, under a glass

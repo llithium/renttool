@@ -204,7 +204,7 @@
     bind:this={el}
     class="pc-cmap-canvas"
     role="region"
-    aria-label="Map of towns within your drive, coloured by whether rent fits your ceiling"
+    aria-label="Map of towns within your drive, colored by whether rent fits your ceiling"
     data-testid="commute-map"
   ></div>
 </div>

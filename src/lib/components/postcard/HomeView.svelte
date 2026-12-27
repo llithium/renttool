@@ -190,16 +190,9 @@
             Cities to start with
           {/if}
         </h2>
-        <p class="pc-lede">
-          {order === 'distance'
-            ? `Nearest ${near?.city} first. Distance is straight-line.`
-            : order === 'population'
-              ? 'Largest first.'
-              : order === 'rent'
-                ? 'Lowest rent first.'
-                : 'Most left after rent first.'}
-          {presentation.salary == null ? 'Add a salary to keep only what fits.' : ''}
-        </p>
+        {#if order === 'distance'}
+          <p class="pc-lede">Distance is straight-line.</p>
+        {/if}
       </div>
       <div class="pc-home-filters">
         <label class="pc-home-select"
@@ -267,7 +260,7 @@
   <section class="pc-section" aria-labelledby="key-heading">
     <h2 id="key-heading" class="pc-h2">How to read the stamp</h2>
     <p class="pc-lede">
-      The ring fills with how much of your ceiling the rent uses. The stamp's colour gives the
+      The ring fills with how much of your ceiling the rent uses. The stamp's color gives the
       verdict.
     </p>
     <div class="pc-home-key">

@@ -316,7 +316,7 @@
     bind:this={el}
     class="pc-map-canvas"
     role="region"
-    aria-label="Map of nearby towns, coloured by whether rent fits your ceiling"
+    aria-label="Map of nearby towns, colored by whether rent fits your ceiling"
     data-testid="rent-map"
   ></div>
   {#if selectedCity}
