@@ -548,7 +548,7 @@
       {#if !job}
         <div class="pc-cm-overlay">
           <p class="pc-display">Your towns land here.</p>
-          <span>Every town within the drive you pick, coloured by whether rent fits.</span>
+          <span>Every town within the drive you pick, colored by whether rent fits.</span>
         </div>
       {:else if routing}
         <div class="pc-cm-overlay" aria-hidden="true">
