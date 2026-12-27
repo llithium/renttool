@@ -182,18 +182,13 @@
 <div class="pc-wrap">
   <section class="pc-section" aria-labelledby="gallery-heading">
     <div class="pc-home-head">
-      <div>
-        <h2 id="gallery-heading" class="pc-h2">
-          {#if presentation.salary != null}
-            Cities within {money(grossCeiling)}
-          {:else}
-            Cities to start with
-          {/if}
-        </h2>
-        {#if order === 'distance'}
-          <p class="pc-lede">Distance is straight-line.</p>
+      <h2 id="gallery-heading" class="pc-h2">
+        {#if presentation.salary != null}
+          Cities within {money(grossCeiling)}
+        {:else}
+          Cities to start with
         {/if}
-      </div>
+      </h2>
       <div class="pc-home-filters">
         <label class="pc-home-select"
           ><span>State</span><select bind:value={stateFilter} onchange={() => (limit = PAGE)}
